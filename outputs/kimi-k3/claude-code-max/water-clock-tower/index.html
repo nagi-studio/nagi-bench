@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>水运仪象台 · 北宋的水力天文钟</title>
+  <style>
+    :root {
+      --ink: #2b2118;
+      --paper: rgba(247, 240, 224, 0.94);
+      --cinnabar: #b5432f;
+      --gold: #d9b36a;
+    }
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    html, body { width: 100%; height: 100%; overflow: hidden; background: #1a222e; }
+    body {
+      font-family: "Noto Serif CJK SC", "Noto Serif SC", "AR PL UMing CN", "SimSun", serif;
+      color: var(--ink);
+    }
+    #app { position: fixed; inset: 0; }
+    canvas { display: block; }
+
+    /* ---------- overlay layers ---------- */
+    #ui { position: fixed; inset: 0; pointer-events: none; overflow: hidden; }
+
+    /* vignette */
+    #vignette {
+      position: absolute; inset: 0;
+      background: radial-gradient(ellipse at 50% 42%, transparent 55%, rgba(10, 14, 22, 0.42) 100%);
+    }
+
+    /* film grain-ish top/bottom letterbox hint */
+    .bar {
+      position: absolute; left: 0; right: 0; height: 5.5vh;
+      background: linear-gradient(to bottom, rgba(8,10,16,0.85), rgba(8,10,16,0.55) 70%, transparent);
+    }
+    #bar-top { top: 0; }
+    #bar-bot { bottom: 0; transform: scaleY(-1); }
+
+    /* ---------- subtitles ---------- */
+    #subtitle {
+      position: absolute; left: 50%; bottom: 7.5vh; transform: translateX(-50%);
+      max-width: 82vw; text-align: center;
+      font-size: clamp(17px, 2.5vw, 30px); line-height: 1.55; font-weight: 600;
+      color: #fdf6e3; text-shadow: 0 1px 3px rgba(0,0,0,0.9), 0 0 18px rgba(0,0,0,0.55);
+      opacity: 0; transition: opacity 0.45s ease;
+      letter-spacing: 0.04em;
+    }
+    #subtitle.show { opacity: 1; }
+    #subtitle .hl { color: #ffd98a; }
+
+    /* ---------- part labels ---------- */
+    #labels { position: absolute; inset: 0; }
+    .part-label {
+      position: absolute; transform: translate(-50%, -50%);
+      font-size: clamp(11px, 1.25vw, 16px); font-weight: 600; letter-spacing: 0.08em;
+      color: #fff7e0; text-shadow: 0 1px 2px rgba(0,0,0,0.85);
+      background: rgba(30, 24, 16, 0.55);
+      border: 1px solid rgba(255, 222, 150, 0.5);
+      border-radius: 3px; padding: 2px 9px 3px;
+      opacity: 0; transition: opacity 0.6s ease;
+      white-space: nowrap;
+      backdrop-filter: blur(2px);
+    }
+    .part-label::after {
+      content: ""; position: absolute; left: 50%; top: 100%;
+      width: 1px; height: var(--stem, 26px);
+      background: linear-gradient(to bottom, rgba(255,222,150,0.85), rgba(255,222,150,0));
+    }
+    .part-label.below::after { top: auto; bottom: 100%; background: linear-gradient(to top, rgba(255,222,150,0.85), rgba(255,222,150,0)); }
+    .part-label.show { opacity: 1; }
+
+    /* ---------- title / end cards ---------- */
+    .card {
+      position: absolute; inset: 0; display: flex; flex-direction: column;
+      align-items: center; justify-content: center; text-align: center;
+      opacity: 0; transition: opacity 1.1s ease; pointer-events: none;
+    }
+    .card.show { opacity: 1; }
+    #title-card { background: radial-gradient(ellipse at 50% 45%, rgba(16,20,30,0.25), rgba(10,13,20,0.72)); }
+    #end-card { background: radial-gradient(ellipse at 50% 45%, rgba(16,20,30,0.35), rgba(10,13,20,0.82)); }
+    .card .zh-big {
+      font-size: clamp(44px, 8.5vw, 110px); font-weight: 900; letter-spacing: 0.16em;
+      color: #f7eeda; text-shadow: 0 2px 14px rgba(0,0,0,0.75), 0 0 60px rgba(217,179,106,0.25);
+      text-indent: 0.16em;
+    }
+    .card .zh-sub {
+      margin-top: 2.2vh; font-size: clamp(15px, 2vw, 24px); letter-spacing: 0.35em; text-indent: 0.35em;
+      color: #d9b36a; text-shadow: 0 1px 6px rgba(0,0,0,0.8); font-weight: 600;
+    }
+    .card .zh-small {
+      margin-top: 1.4vh; font-size: clamp(12px, 1.4vw, 17px); letter-spacing: 0.2em;
+      color: rgba(247,238,218,0.75); font-weight: 400;
+    }
+    .card .rule {
+      margin-top: 2.6vh; width: min(34vw, 420px); height: 2px;
+      background: linear-gradient(to right, transparent, var(--gold), transparent);
+    }
+
+    /* ---------- loading & sound badge ---------- */
+    #loading {
+      position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+      background: #10161f; color: #d9b36a; font-size: 18px; letter-spacing: 0.3em;
+      transition: opacity 0.6s ease; z-index: 10;
+    }
+    #loading.hide { opacity: 0; pointer-events: none; }
+    #sound-badge {
+      position: absolute; right: 14px; bottom: 12px; pointer-events: auto; cursor: pointer;
+      font-size: 13px; color: #f7eeda; background: rgba(30,24,16,0.65);
+      border: 1px solid rgba(255,222,150,0.4); border-radius: 4px; padding: 5px 10px;
+      opacity: 0; transition: opacity 0.5s;
+    }
+    #sound-badge.show { opacity: 0.95; }
+    #replay {
+      position: absolute; right: 16px; top: 14px; pointer-events: auto; cursor: pointer;
+      font-size: 13px; color: #f7eeda; background: rgba(30,24,16,0.6);
+      border: 1px solid rgba(255,222,150,0.4); border-radius: 4px; padding: 5px 12px;
+      opacity: 0; transition: opacity 0.5s; letter-spacing: 0.1em;
+    }
+    #replay.show { opacity: 0.9; }
+    #replay:hover, #sound-badge:hover { background: rgba(60,45,25,0.85); }
+  </style>
+</head>
+<body>
+  <div id="app"></div>
+  <div id="ui">
+    <div id="vignette"></div>
+    <div class="bar" id="bar-top"></div>
+    <div class="bar" id="bar-bot"></div>
+    <div id="labels"></div>
+    <div id="subtitle"></div>
+    <div class="card" id="title-card">
+      <div class="zh-big">水运仪象台</div>
+      <div class="zh-sub">北宋 · 苏颂 · 约公元 1090 年</div>
+      <div class="rule"></div>
+      <div class="zh-small">一座用水驱动的天文钟 —— 机械钟表擒纵机构的祖先</div>
+    </div>
+    <div class="card" id="end-card">
+      <div class="zh-big" style="font-size:clamp(30px,5vw,64px)">以水之力 · 测天之时</div>
+      <div class="rule"></div>
+      <div class="zh-small">水运仪象台 · 世界上最早的擒纵机构之一 · 比欧洲机械钟早约两个世纪</div>
+    </div>
+    <div id="loading">正在营造仪象台……</div>
+    <div id="sound-badge">🔊 点击开启声音</div>
+    <div id="replay">↻ 重播</div>
+  </div>
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>
