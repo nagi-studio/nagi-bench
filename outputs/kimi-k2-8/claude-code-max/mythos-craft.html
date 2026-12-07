@@ -1,0 +1,1698 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>方块神话 · MythCraft</title>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; }
+  html,body { width:100%; height:100%; overflow:hidden; background:#000; font-family:"Microsoft YaHei","PingFang SC",sans-serif; }
+  #game { display:block; width:100%; height:100%; }
+  .hud { position:fixed; pointer-events:none; user-select:none; z-index:10; }
+
+  /* 准星 */
+  #crosshair { left:50%; top:50%; transform:translate(-50%,-50%); color:#fff; font-size:22px;
+    text-shadow:0 0 3px #000; opacity:.85; font-weight:bold; }
+
+  /* 快捷栏 */
+  #hotbar { left:50%; bottom:14px; transform:translateX(-50%); display:flex; gap:4px;
+    background:rgba(0,0,0,.45); padding:5px; border-radius:8px; border:1px solid rgba(255,255,255,.18); }
+  .slot { width:50px; height:50px; background:rgba(20,20,30,.6); border:2px solid rgba(255,255,255,.25);
+    border-radius:6px; position:relative; display:flex; align-items:center; justify-content:center; }
+  .slot.sel { border-color:#ffd54f; box-shadow:0 0 10px rgba(255,213,79,.7); transform:scale(1.08); }
+  .slot canvas { width:40px; height:40px; image-rendering:pixelated; }
+  .slot .num { position:absolute; top:1px; left:4px; font-size:10px; color:#aaa; }
+
+  /* 提示 toast */
+  #toast { left:50%; bottom:84px; transform:translateX(-50%); color:#ffe9a8; font-size:16px;
+    text-shadow:0 1px 3px #000; background:rgba(0,0,0,.4); padding:4px 14px; border-radius:14px;
+    opacity:0; transition:opacity .25s; }
+
+  /* 操作提示 */
+  #hint { left:12px; top:12px; color:#dde; font-size:12px; line-height:1.7; background:rgba(0,0,0,.35);
+    padding:8px 12px; border-radius:8px; text-shadow:0 1px 2px #000; }
+  #hint b { color:#ffd54f; }
+
+  /* 图鉴 */
+  #guide { right:12px; top:12px; width:210px; background:rgba(8,10,24,.55); border:1px solid rgba(140,160,255,.3);
+    border-radius:10px; padding:8px 10px; color:#dfe6ff; }
+  #guide h3 { font-size:14px; color:#ffd54f; margin-bottom:6px; text-shadow:0 1px 2px #000; }
+  .wrow { display:flex; align-items:center; font-size:12px; padding:2.5px 0; text-shadow:0 1px 2px #000; }
+  .wdot { width:9px; height:9px; border-radius:50%; margin-right:6px; box-shadow:0 0 6px currentColor; flex:none; }
+  .wname { flex:1; white-space:nowrap; overflow:hidden; }
+  .wdist { color:#9fb2d8; margin:0 6px; font-size:11px; }
+  .warrow { font-size:14px; width:18px; text-align:center; }
+
+  /* 调试 */
+  #debug { left:12px; bottom:12px; color:#9f9; font-size:11px; font-family:monospace;
+    text-shadow:0 1px 2px #000; display:none; white-space:pre; }
+
+  /* 传送门闪光 / 水下色调 */
+  #flash { left:0; top:0; width:100%; height:100%; background:#c580ff; opacity:0; transition:opacity .5s; }
+  #watertint { left:0; top:0; width:100%; height:100%; background:rgba(20,60,160,.28); opacity:0; transition:opacity .2s; }
+
+  /* 方块选择面板 */
+  #palette { left:50%; top:50%; transform:translate(-50%,-50%); width:520px; max-height:70vh; overflow:auto;
+    background:rgba(10,12,28,.92); border:1px solid rgba(255,213,79,.4); border-radius:12px; padding:16px;
+    display:none; pointer-events:auto; z-index:30; }
+  #palette h3 { color:#ffd54f; font-size:15px; margin-bottom:10px; }
+  #palGrid { display:grid; grid-template-columns:repeat(8,1fr); gap:6px; }
+  .pal { background:rgba(255,255,255,.06); border:1px solid rgba(255,255,255,.15); border-radius:6px;
+    padding:4px; cursor:pointer; text-align:center; }
+  .pal:hover { border-color:#ffd54f; background:rgba(255,213,79,.12); }
+  .pal canvas { width:36px; height:36px; image-rendering:pixelated; }
+  .pal div { font-size:10px; color:#cbd5ff; margin-top:2px; }
+  #palClose { margin-top:12px; width:100%; padding:8px; background:#3a3f6e; color:#fff; border:none;
+    border-radius:6px; cursor:pointer; font-size:14px; }
+  #palClose:hover { background:#4a5090; }
+
+  /* 开始/暂停覆盖层 */
+  #overlay { left:0; top:0; width:100%; height:100%; background:radial-gradient(ellipse at center, rgba(20,24,50,.88), rgba(2,3,10,.96));
+    display:flex; align-items:center; justify-content:center; pointer-events:auto; z-index:50; }
+  #panel { text-align:center; color:#e8ecff; max-width:640px; padding:30px; }
+  #panel h1 { font-size:44px; letter-spacing:6px; color:#ffd54f; text-shadow:0 0 24px rgba(255,180,60,.6), 0 2px 4px #000; margin-bottom:6px; }
+  #panel .sub { color:#9fb2d8; margin-bottom:18px; font-size:14px; letter-spacing:2px; }
+  #panel .controls { text-align:left; display:inline-block; font-size:13px; line-height:1.9; color:#c6d0f0;
+    background:rgba(255,255,255,.05); padding:12px 22px; border-radius:10px; margin-bottom:20px; }
+  #panel .controls b { color:#ffd54f; display:inline-block; min-width:86px; }
+  #playBtn { font-size:20px; padding:12px 54px; background:linear-gradient(180deg,#5a8f3c,#3e6b28); color:#fff;
+    border:2px solid #8fd06a; border-radius:10px; cursor:pointer; letter-spacing:4px; text-shadow:0 1px 2px #000; }
+  #playBtn:hover { filter:brightness(1.15); }
+  #loadNote { margin-top:12px; font-size:12px; color:#8090b8; }
+
+  #err { left:50%; top:20px; transform:translateX(-50%); background:rgba(160,30,30,.92); color:#fff;
+    padding:10px 18px; border-radius:8px; font-size:13px; display:none; z-index:99; max-width:80%; }
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+
+<div id="crosshair" class="hud">+</div>
+<div id="hotbar" class="hud"></div>
+<div id="toast" class="hud"></div>
+<div id="hint" class="hud">
+  <b>WASD</b> 移动 · <b>鼠标</b> 环视 · <b>左键</b> 破坏 · <b>右键</b> 放置<br>
+  <b>空格</b> 跳跃/游泳 · <b>Shift</b> 疾跑(飞行时下降) · <b>F</b> 飞行<br>
+  <b>1-9/滚轮</b> 选方块 · <b>E</b> 方块库 · <b>Tab</b> 图鉴 · <b>R</b> 回城 · <b>F3</b> 调试
+</div>
+<div id="guide" class="hud"><h3>🗺️ 奇遇图鉴 <span style="font-size:10px;color:#8090b8">(Tab 开关)</span></h3><div id="guideList"></div></div>
+<div id="debug" class="hud"></div>
+<div id="watertint" class="hud"></div>
+<div id="flash" class="hud"></div>
+
+<div id="palette">
+  <h3>📦 方块库 —— 点击方块放入当前快捷栏槽位</h3>
+  <div id="palGrid"></div>
+  <button id="palClose">关闭 (E)</button>
+</div>
+
+<div id="overlay" class="hud">
+  <div id="panel">
+    <h1>方块神话</h1>
+    <p class="sub">MYTHCRAFT · 柏林噪声无垠大陆 · 九大奇迹 · 创造模式</p>
+    <div class="controls">
+      <b>WASD / 鼠标</b> 移动与环视<br>
+      <b>左键 / 右键</b> 破坏方块 / 放置方块<br>
+      <b>空格 / Shift</b> 跳跃 / 疾跑（飞行时：升 / 降）<br>
+      <b>F</b> 切换飞行（登上浮空岛！）<br>
+      <b>E / 1-9 / 滚轮</b> 方块库 / 选择方块<br>
+      <b>Tab / R / F3</b> 奇遇图鉴 / 回到出生地 / 调试信息<br>
+      <span style="color:#ffd54f">✦ 传说：走进暮色传送门，可瞬间穿梭到浮空群岛……</span>
+    </div>
+    <br>
+    <button id="playBtn">点击开始冒险</button>
+    <p id="loadNote">正在生成神话大陆…</p>
+  </div>
+</div>
+<div id="err" class="hud"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+/* ============================================================
+ * 方块神话 MythCraft —— 单文件 Minecraft 克隆 + 神话幻想世界
+ * ============================================================ */
+(function(){
+'use strict';
+
+// ---------- 错误提示 ----------
+const errBox = document.getElementById('err');
+function showErr(msg){ errBox.style.display='block'; errBox.textContent='⚠ ' + msg; }
+window.addEventListener('error', e => showErr(e.message || '脚本错误'));
+if (typeof THREE === 'undefined'){ showErr('Three.js 加载失败：请联网后刷新（需访问 cdnjs.cloudflare.com）'); return; }
+
+// ---------- 工具 ----------
+function mulberry32(a){ return function(){ a|=0; a=a+0x6D2B79F5|0; let t=Math.imul(a^a>>>15,1|a); t=t+Math.imul(t^t>>>7,61|t)^t; return ((t^t>>>14)>>>0)/4294967296; }; }
+function hash3(x,y,z){ let h=(Math.imul(x,374761393)+Math.imul(y,668265263)+Math.imul(z,3266489917))|0; h=Math.imul(h^(h>>>13),1274126177); return ((h^(h>>>16))>>>0)/4294967296; }
+function clamp(v,a,b){ return v<a?a:(v>b?b:v); }
+function lerp(a,b,t){ return a+(b-a)*t; }
+function smooth01(t){ t=clamp(t,0,1); return t*t*(3-2*t); }
+
+// ---------- Simplex 噪声（Gustavson 经典实现，种子化） ----------
+const Noise = (function(){
+  const grad3 = new Float32Array([1,1,0,-1,1,0,1,-1,0,-1,-1,0, 1,0,1,-1,0,1,1,0,-1,-1,0,-1, 0,1,1,0,-1,1,0,1,-1,0,-1,-1]);
+  const rand = mulberry32(20261207);
+  const p = new Uint8Array(256);
+  for (let i=0;i<256;i++) p[i]=i;
+  for (let i=255;i>0;i--){ const j=(rand()*(i+1))|0; const t=p[i]; p[i]=p[j]; p[j]=t; }
+  const perm=new Uint8Array(512), pm12=new Uint8Array(512);
+  for (let i=0;i<512;i++){ perm[i]=p[i&255]; pm12[i]=perm[i]%12; }
+  const F2=0.5*(Math.sqrt(3)-1), G2=(3-Math.sqrt(3))/6, F3=1/3, G3=1/6;
+  function noise2(xin,yin){
+    let n0=0,n1=0,n2=0;
+    const s=(xin+yin)*F2, i=Math.floor(xin+s), j=Math.floor(yin+s);
+    const t=(i+j)*G2, x0=xin-(i-t), y0=yin-(j-t);
+    let i1,j1; if(x0>y0){i1=1;j1=0;}else{i1=0;j1=1;}
+    const x1=x0-i1+G2, y1=y0-j1+G2, x2=x0-1+2*G2, y2=y0-1+2*G2;
+    const ii=i&255, jj=j&255;
+    let t0=0.5-x0*x0-y0*y0;
+    if(t0>0){ t0*=t0; const g=pm12[ii+perm[jj]]*3; n0=t0*t0*(grad3[g]*x0+grad3[g+1]*y0); }
+    let t1=0.5-x1*x1-y1*y1;
+    if(t1>0){ t1*=t1; const g=pm12[ii+i1+perm[jj+j1]]*3; n1=t1*t1*(grad3[g]*x1+grad3[g+1]*y1); }
+    let t2=0.5-x2*x2-y2*y2;
+    if(t2>0){ t2*=t2; const g=pm12[ii+1+perm[jj+1]]*3; n2=t2*t2*(grad3[g]*x2+grad3[g+1]*y2); }
+    return 70.14*(n0+n1+n2);
+  }
+  function noise3(xin,yin,zin){
+    let n0=0,n1=0,n2=0,n3=0;
+    const s=(xin+yin+zin)*F3, i=Math.floor(xin+s), j=Math.floor(yin+s), k=Math.floor(zin+s);
+    const t=(i+j+k)*G3, x0=xin-(i-t), y0=yin-(j-t), z0=zin-(k-t);
+    let i1,j1,k1,i2,j2,k2;
+    if(x0>=y0){
+      if(y0>=z0){i1=1;j1=0;k1=0;i2=1;j2=1;k2=0;}
+      else if(x0>=z0){i1=1;j1=0;k1=0;i2=1;j2=0;k2=1;}
+      else{i1=0;j1=0;k1=1;i2=1;j2=0;k2=1;}
+    }else{
+      if(y0<z0){i1=0;j1=0;k1=1;i2=0;j2=1;k2=1;}
+      else if(x0<z0){i1=0;j1=1;k1=0;i2=0;j2=1;k2=1;}
+      else{i1=0;j1=1;k1=0;i2=1;j2=1;k2=0;}
+    }
+    const x1=x0-i1+G3, y1=y0-j1+G3, z1=z0-k1+G3;
+    const x2=x0-i2+2*G3, y2=y0-j2+2*G3, z2=z0-k2+2*G3;
+    const x3=x0-1+3*G3, y3=y0-1+3*G3, z3=z0-1+3*G3;
+    const ii=i&255, jj=j&255, kk=k&255;
+    let t0=0.6-x0*x0-y0*y0-z0*z0;
+    if(t0>0){ t0*=t0; const g=pm12[ii+perm[jj+perm[kk]]]*3; n0=t0*t0*(grad3[g]*x0+grad3[g+1]*y0+grad3[g+2]*z0); }
+    let t1=0.6-x1*x1-y1*y1-z1*z1;
+    if(t1>0){ t1*=t1; const g=pm12[ii+i1+perm[jj+j1+perm[kk+k1]]]*3; n1=t1*t1*(grad3[g]*x1+grad3[g+1]*y1+grad3[g+2]*z1); }
+    let t2=0.6-x2*x2-y2*y2-z2*z2;
+    if(t2>0){ t2*=t2; const g=pm12[ii+i2+perm[jj+j2+perm[kk+k2]]]*3; n2=t2*t2*(grad3[g]*x2+grad3[g+1]*y2+grad3[g+2]*z2); }
+    let t3=0.6-x3*x3-y3*y3-z3*z3;
+    if(t3>0){ t3*=t3; const g=pm12[ii+1+perm[jj+1+perm[kk+1]]]*3; n3=t3*t3*(grad3[g]*x3+grad3[g+1]*y3+grad3[g+2]*z3); }
+    return 32*(n0+n1+n2+n3);
+  }
+  return { noise2, noise3 };
+})();
+function fbm2(x,y,oct){
+  let sum=0, amp=0.5, f=1, norm=0;
+  for(let i=0;i<oct;i++){ sum+=Noise.noise2(x*f,y*f)*amp; norm+=amp; amp*=0.5; f*=2; }
+  return sum/norm;
+}
+
+// ---------- 方块定义 ----------
+const W=16, H=96, SEA=26;
+const TL = { // 贴图索引
+  GRASS_TOP:0, GRASS_SIDE:1, DIRT:2, STONE:3, SAND:4, LOG_SIDE:5, LOG_TOP:6, LEAVES:7,
+  PLANK:8, GLASS:9, WATER:10, GLOW:11, BRICK:12, MOSSY:13, CHISELED:14, GOLD:15,
+  SNOW:16, ICE:17, OBSIDIAN:18, PORTAL:19, CRYSTAL:20, LAVA:21, BONE:22, RUNE:23,
+  MARBLE:24, STEM:25, CAP:26, GSHROOM:27, TORCH:28, FLOWER_R:29, FLOWER_Y:30, TALLGRASS:31,
+  CACTUS_SIDE:32, CACTUS_TOP:33, PINKLEAVES:34, BEDROCK:35,
+  GLASS_R:36, GLASS_O:37, GLASS_Y:38, GLASS_G:39, GLASS_B:40, GLASS_P:41, GLOWCAP:42
+};
+// cat: op=不透明 tr=透明 gl=发光 cr=十字植物 gc=发光十字 ; solid=是否有碰撞
+const BLOCKS = [];
+function defB(id,name,tile,cat,solid,pc){ BLOCKS[id]={n:name,t:tile,cat:cat||'op',solid:solid!==false,pc:pc||'#ffffff'}; }
+defB(0,'空气',{a:0},'op',false,'#000');
+defB(1,'草方块',{t:TL.GRASS_TOP,s:TL.GRASS_SIDE,b:TL.DIRT},'op',true,'#5fb344');
+defB(2,'泥土',{a:TL.DIRT},'op',true,'#8a5a33');
+defB(3,'石头',{a:TL.STONE},'op',true,'#7d7d7d');
+defB(4,'沙子',{a:TL.SAND},'op',true,'#ddd29b');
+defB(5,'水',{a:TL.WATER},'tr',false,'#3f76e4');
+defB(6,'原木',{t:TL.LOG_TOP,s:TL.LOG_SIDE,b:TL.LOG_TOP},'op',true,'#6b4a2a');
+defB(7,'树叶',{a:TL.LEAVES},'op',true,'#3e7d32');
+defB(8,'木板',{a:TL.PLANK},'op',true,'#a07a45');
+defB(9,'玻璃',{a:TL.GLASS},'tr',true,'#dfe8ff');
+defB(10,'荧石',{a:TL.GLOW},'gl',true,'#ffd54f');
+defB(11,'石砖',{a:TL.BRICK},'op',true,'#787878');
+defB(12,'雪块',{a:TL.SNOW},'op',true,'#f2f7f7');
+defB(13,'冰',{a:TL.ICE},'tr',true,'#a8d8ff');
+defB(14,'黑曜石',{a:TL.OBSIDIAN},'op',true,'#1d1428');
+defB(15,'暮色之门',{a:TL.PORTAL},'gl',true,'#9b4dde');
+defB(16,'水晶',{a:TL.CRYSTAL},'gl',true,'#5fd8e8');
+defB(17,'熔岩',{a:TL.LAVA},'gl',false,'#f07020');
+defB(18,'龙骨',{a:TL.BONE},'op',true,'#e6e1d3');
+defB(19,'符文石',{a:TL.RUNE},'gl',true,'#4de3c8');
+defB(20,'大理石柱',{a:TL.MARBLE},'op',true,'#e8e6e0');
+defB(21,'錾制石砖',{a:TL.CHISELED},'op',true,'#9a9a9a');
+defB(22,'金块',{a:TL.GOLD},'op',true,'#f6c945');
+defB(23,'苔石砖',{a:TL.MOSSY},'op',true,'#6e7d5a');
+defB(24,'蘑菇柄',{a:TL.STEM},'op',true,'#cfc0a8');
+defB(25,'蘑菇盖',{a:TL.CAP},'op',true,'#c23b2e');
+defB(26,'荧光菇',{a:TL.GSHROOM},'gc',false,'#3fd8c8');
+defB(27,'火把',{a:TL.TORCH},'gc',false,'#ffd54f');
+defB(28,'红花',{a:TL.FLOWER_R},'cr',false,'#d63a2f');
+defB(29,'黄花',{a:TL.FLOWER_Y},'cr',false,'#f2d13d');
+defB(30,'杂草',{a:TL.TALLGRASS},'cr',false,'#5a8f3c');
+defB(31,'仙人掌',{t:TL.CACTUS_TOP,s:TL.CACTUS_SIDE,b:TL.CACTUS_TOP},'op',true,'#4e8f3a');
+defB(32,'樱花叶',{a:TL.PINKLEAVES},'op',true,'#f2a7c3');
+defB(33,'红玻璃',{a:TL.GLASS_R},'tr',true,'#e74c3c');
+defB(34,'橙玻璃',{a:TL.GLASS_O},'tr',true,'#e67e22');
+defB(35,'黄玻璃',{a:TL.GLASS_Y},'tr',true,'#f1c40f');
+defB(36,'绿玻璃',{a:TL.GLASS_G},'tr',true,'#2ecc71');
+defB(37,'蓝玻璃',{a:TL.GLASS_B},'tr',true,'#3498db');
+defB(38,'紫玻璃',{a:TL.GLASS_P},'tr',true,'#9b59b6');
+defB(39,'基岩',{a:TL.BEDROCK},'op',true,'#3a3a3a');
+defB(40,'荧光菌盖',{a:TL.GLOWCAP},'gl',true,'#3fd8c8');
+const B = { AIR:0,GRASS:1,DIRT:2,STONE:3,SAND:4,WATER:5,LOG:6,LEAVES:7,PLANK:8,GLASS:9,GLOW:10,BRICK:11,SNOW:12,ICE:13,OBSIDIAN:14,PORTAL:15,CRYSTAL:16,LAVA:17,BONE:18,RUNE:19,MARBLE:20,CHISELED:21,GOLD:22,MOSSY:23,STEM:24,CAP:25,GSHROOM:26,TORCH:27,FLOWER_R:28,FLOWER_Y:29,TALLGRASS:30,CACTUS:31,PINKLEAVES:32,GLASS_R:33,GLASS_O:34,GLASS_Y:35,GLASS_G:36,GLASS_B:37,GLASS_P:38,BEDROCK:39,GLOWCAP:40 };
+function isCross(id){ const c=BLOCKS[id]&&BLOCKS[id].cat; return c==='cr'||c==='gc'; }
+function isOpaque(id){ return id!==0 && BLOCKS[id] && BLOCKS[id].cat==='op'; }
+function isSolid(id){ return id!==0 && BLOCKS[id] && BLOCKS[id].solid; }
+function isReplaceable(id){ return id===0 || id===B.WATER || id===B.LAVA || isCross(id); }
+function isTargetable(id){ return id!==0 && id!==B.WATER && id!==B.LAVA; }
+
+// ---------- 程序化材质（16x16 像素，仿 MC 风格） ----------
+const atlasCanvas = document.createElement('canvas');
+atlasCanvas.width = 256; atlasCanvas.height = 256;
+const actx = atlasCanvas.getContext('2d');
+function drawAllTiles(){
+  function tilePos(i){ return { x:(i%16)*16, y:((i/16)|0)*16 }; }
+  function px(x,y,c){ actx.fillStyle=c; actx.fillRect(x,y,1,1); }
+  function noiseFill(i, colors, rng){
+    const {x,y}=tilePos(i);
+    for(let a=0;a<16;a++)for(let b=0;b<16;b++) px(x+a,y+b, colors[(rng()*colors.length)|0]);
+  }
+  let rng;
+  // 草顶
+  rng=mulberry32(1); noiseFill(TL.GRASS_TOP,['#6abf4b','#5fb344','#57a83e','#66bb49','#62b447'],rng);
+  { const {x,y}=tilePos(TL.GRASS_TOP); for(let i=0;i<10;i++) px(x+(rng()*16)|0,y+(rng()*16)|0,'#7ed957'); }
+  // 泥土
+  rng=mulberry32(2); noiseFill(TL.DIRT,['#8a5a33','#7d5230','#916239','#754c2b'],rng);
+  { const {x,y}=tilePos(TL.DIRT); for(let i=0;i<5;i++) px(x+(rng()*16)|0,y+(rng()*16)|0,'#5e3d22'); }
+  // 草侧面
+  rng=mulberry32(3); noiseFill(TL.GRASS_SIDE,['#8a5a33','#7d5230','#916239','#754c2b'],rng);
+  { const {x,y}=tilePos(TL.GRASS_SIDE);
+    for(let a=0;a<16;a++){ const d=2+((rng()*3)|0); for(let b=0;b<d;b++) px(x+a,y+b,['#5fb344','#57a83e','#66bb49'][(rng()*3)|0]); } }
+  // 石头
+  rng=mulberry32(4); noiseFill(TL.STONE,['#7a7a7a','#828282','#747474','#8a8a8a'],rng);
+  { const {x,y}=tilePos(TL.STONE); for(let i=0;i<3;i++){ const sx=(rng()*12)|0, sy=(rng()*14)|0; for(let k=0;k<4;k++) px(x+sx+k,y+sy+(k%2),'#5f5f5f'); } }
+  // 沙子
+  rng=mulberry32(5); noiseFill(TL.SAND,['#ddd29b','#d6ca90','#e2d8a6','#cfc489'],rng);
+  // 原木侧
+  rng=mulberry32(6);
+  { const {x,y}=tilePos(TL.LOG_SIDE);
+    for(let a=0;a<16;a++){ const c=['#6b4a2a','#5f4125','#77522f','#644628'][(rng()*4)|0]; for(let b=0;b<16;b++) px(x+a,y+b, rng()<0.85?c:'#54391f'); }
+    px(x+4,y+6,'#4a3018'); px(x+11,y+11,'#4a3018'); }
+  // 原木顶（年轮）
+  { const {x,y}=tilePos(TL.LOG_TOP);
+    for(let a=0;a<16;a++)for(let b=0;b<16;b++){ const d=Math.max(Math.abs(a-7.5),Math.abs(b-7.5));
+      px(x+a,y+b, d>6.5?'#5f4125':(((d|0)%2)?'#a88450':'#8a6a3c')); } }
+  // 树叶
+  rng=mulberry32(7); noiseFill(TL.LEAVES,['#3e7d32','#36702b','#458a38','#2f6626'],rng);
+  { const {x,y}=tilePos(TL.LEAVES); for(let i=0;i<26;i++) px(x+(rng()*16)|0,y+(rng()*16)|0,'#26511e'); }
+  // 木板
+  rng=mulberry32(8);
+  { const {x,y}=tilePos(TL.PLANK);
+    for(let b=0;b<16;b++){ const row=(b/4)|0; const base=['#a07a45','#98733f','#a8824c','#9c7842'][row];
+      for(let a=0;a<16;a++){ let c=base; if(b%4===3) c='#6e5230'; if(a===(row*7+3)%16) c='#6e5230'; if(rng()<0.08)c='#8a6a3a'; px(x+a,y+b,c); } } }
+  // 玻璃
+  function glassTile(i, tint, border){
+    const {x,y}=tilePos(i);
+    for(let a=0;a<16;a++)for(let b=0;b<16;b++) px(x+a,y+b, tint);
+    for(let a=0;a<16;a++){ px(x+a,y,border); px(x+a,y+15,border); px(x,y+a,border); px(x+15,y+a,border); }
+    px(x+3,y+3,'rgba(255,255,255,0.5)'); px(x+4,y+4,'rgba(255,255,255,0.4)'); px(x+5,y+5,'rgba(255,255,255,0.3)');
+    px(x+11,y+9,'rgba(255,255,255,0.25)'); px(x+12,y+10,'rgba(255,255,255,0.2)');
+  }
+  glassTile(TL.GLASS,'rgba(255,255,255,0.04)','rgba(230,240,255,0.85)');
+  glassTile(TL.GLASS_R,'rgba(231,76,60,0.30)','rgba(231,76,60,0.9)');
+  glassTile(TL.GLASS_O,'rgba(230,126,34,0.30)','rgba(230,126,34,0.9)');
+  glassTile(TL.GLASS_Y,'rgba(241,196,15,0.30)','rgba(241,196,15,0.9)');
+  glassTile(TL.GLASS_G,'rgba(46,204,113,0.30)','rgba(46,204,113,0.9)');
+  glassTile(TL.GLASS_B,'rgba(52,152,219,0.30)','rgba(52,152,219,0.9)');
+  glassTile(TL.GLASS_P,'rgba(155,89,182,0.30)','rgba(155,89,182,0.9)');
+  // 水
+  rng=mulberry32(10);
+  { const {x,y}=tilePos(TL.WATER);
+    for(let a=0;a<16;a++)for(let b=0;b<16;b++) px(x+a,y+b,['rgba(63,118,228,0.80)','rgba(58,110,215,0.80)','rgba(70,128,235,0.80)'][(rng()*3)|0]);
+    for(let a=0;a<16;a++){ if(rng()<0.6) px(x+a,y+4,'rgba(130,175,255,0.8)'); if(rng()<0.5) px(x+a,y+11,'rgba(130,175,255,0.8)'); } }
+  // 荧石
+  rng=mulberry32(11); noiseFill(TL.GLOW,['#8a6d3b','#93753f','#7d6234'],rng);
+  { const {x,y}=tilePos(TL.GLOW);
+    for(let i=0;i<6;i++){ const sx=1+((rng()*12)|0), sy=1+((rng()*12)|0);
+      for(let a=0;a<2;a++)for(let b=0;b<2;b++) px(x+sx+a,y+sy+b,'#ffd54f');
+      px(x+sx,y+sy,'#fff59d'); } }
+  // 石砖
+  rng=mulberry32(12);
+  { const {x,y}=tilePos(TL.BRICK);
+    for(let a=0;a<16;a++)for(let b=0;b<16;b++){ const row=(b/4)|0; const off=(row%2)*4; const mortar=(b%4===3)||((a+off)%8===7);
+      px(x+a,y+b, mortar?'#565656':['#787878','#808080','#707070'][(rng()*3)|0]); } }
+  // 苔石砖
+  rng=mulberry32(13);
+  { const {x,y}=tilePos(TL.MOSSY);
+    for(let a=0;a<16;a++)for(let b=0;b<16;b++){ const row=(b/4)|0; const off=(row%2)*4; const mortar=(b%4===3)||((a+off)%8===7);
+      let c = mortar?'#565656':['#787878','#808080','#707070'][(rng()*3)|0];
+      if(rng()<0.28) c=['#5a7d3a','#4c6b31','#688a44'][(rng()*3)|0];
+      px(x+a,y+b,c); } }
+  // 錾制石砖
+  { const {x,y}=tilePos(TL.CHISELED);
+    for(let a=0;a<16;a++)for(let b=0;b<16;b++){ const d=Math.max(Math.abs(a-7.5),Math.abs(b-7.5));
+      let c='#9a9a9a'; if(d>6.5)c='#8a8a8a'; else if(d>4.5&&d<5.5)c='#7a7a7a'; else if(d<2.5)c='#ababab';
+      px(x+a,y+b,c); } }
+  // 金块
+  { const {x,y}=tilePos(TL.GOLD);
+    for(let a=0;a<16;a++)for(let b=0;b<16;b++){ let c='#f6c945';
+      if(a===0||b===0)c='#ffe98a'; if(a===15||b===15)c='#a87f24';
+      if((a<3&&b<3))c='#fff0a0'; if(a>12&&b>12)c='#c9992e'; px(x+a,y+b,c); } }
+  // 雪
+  rng=mulberry32(16); noiseFill(TL.SNOW,['#f2f7f7','#e9f0f2','#ffffff','#dfe9ec'],rng);
+  // 冰
+  rng=mulberry32(17);
+  { const {x,y}=tilePos(TL.ICE);
+    for(let a=0;a<16;a++)for(let b=0;b<16;b++) px(x+a,y+b,'rgba(168,216,255,0.72)');
+    for(let k=0;k<3;k++){ const sx=(rng()*10)|0, sy=(rng()*12)|0; for(let i=0;i<5;i++) px(x+sx+i,y+sy+((i*0.6)|0),'rgba(255,255,255,0.5)'); } }
+  // 黑曜石
+  rng=mulberry32(18); noiseFill(TL.OBSIDIAN,['#17101f','#1d1428','#120c1a','#241833'],rng);
+  { const {x,y}=tilePos(TL.OBSIDIAN); for(let i=0;i<4;i++){ const sx=(rng()*13)|0, sy=(rng()*13)|0; px(x+sx,y+sy,'#3a2450'); px(x+sx+1,y+sy+1,'#3a2450'); } }
+  // 传送门
+  rng=mulberry32(19);
+  { const {x,y}=tilePos(TL.PORTAL);
+    for(let a=0;a<16;a++)for(let b=0;b<16;b++){ const v=Math.sin(a*0.8+b*1.3)+rng()*0.9;
+      px(x+a,y+b, v>0.9?'#c580ff':(v>0.2?'#9b4dde':(v>-0.5?'#7b2fbe':'#5a1f99'))); } }
+  // 水晶
+  rng=mulberry32(20);
+  { const {x,y}=tilePos(TL.CRYSTAL);
+    for(let a=0;a<16;a++)for(let b=0;b<16;b++){ let c=['#54c8de','#6fe0ee','#4ab8d0'][(rng()*3)|0];
+      if(Math.abs(a-b)<1||Math.abs(a+b-15)<1)c='#2f96b0'; px(x+a,y+b,c); }
+    px(x+4,y+4,'#ffffff'); px(x+11,y+6,'#e0ffff'); px(x+6,y+12,'#ffffff'); }
+  // 熔岩
+  rng=mulberry32(21); noiseFill(TL.LAVA,['#e65c1e','#f07020','#d94f16','#ff8c2e'],rng);
+  { const {x,y}=tilePos(TL.LAVA); for(let i=0;i<9;i++) px(x+(rng()*16)|0,y+(rng()*16)|0,'#ffc93e'); for(let i=0;i<6;i++) px(x+(rng()*16)|0,y+(rng()*16)|0,'#a83a10'); }
+  // 龙骨
+  rng=mulberry32(22); noiseFill(TL.BONE,['#e6e1d3','#dcd6c5','#efe9da'],rng);
+  { const {x,y}=tilePos(TL.BONE); for(let a=0;a<16;a++){ if(rng()<0.5)px(x+a,y+4,'#c4bda8'); if(rng()<0.5)px(x+a,y+11,'#c4bda8'); } }
+  // 符文石
+  { const {x,y}=tilePos(TL.RUNE);
+    for(let a=0;a<16;a++)for(let b=0;b<16;b++) px(x+a,y+b,['#2e3440','#353c4a','#282e38'][(rng()*3)|0]);
+    const glyph=[[7,2],[7,3],[7,4],[7,5],[7,6],[7,7],[7,8],[7,9],[7,10],[7,11],[7,12],[7,13],[8,4],[9,5],[8,8],[9,9],[6,4],[5,5],[6,8],[5,9],[10,3],[4,3]];
+    for(const g of glyph) px(x+g[0],y+g[1],'#4de3c8');
+    px(x+7,y+7,'#a7fff0'); px(x+10,y+3,'#a7fff0'); px(x+4,y+3,'#a7fff0'); }
+  // 大理石
+  rng=mulberry32(24); noiseFill(TL.MARBLE,['#e8e6e0','#dfdcd4','#f0eee8'],rng);
+  { const {x,y}=tilePos(TL.MARBLE); for(let k=0;k<2;k++){ let bx=(rng()*8)|0; for(let b=0;b<16;b++){ px(x+clamp(bx,0,15),y+b,'#c9c5b8'); bx+= (rng()<0.5?1:0); } } }
+  // 蘑菇柄
+  rng=mulberry32(25);
+  { const {x,y}=tilePos(TL.STEM);
+    for(let a=0;a<16;a++){ const c=['#cfc0a8','#c2b39a','#d8cbb4'][(rng()*3)|0]; for(let b=0;b<16;b++) px(x+a,y+b, b>12?'#a89880':c); } }
+  // 蘑菇盖
+  rng=mulberry32(26); noiseFill(TL.CAP,['#c23b2e','#b03327','#cf4436'],rng);
+  { const {x,y}=tilePos(TL.CAP);
+    const spots=[[2,3],[9,2],[5,9],[12,8],[8,13],[2,12]];
+    for(const s of spots){ px(x+s[0],y+s[1],'#f5efe4'); px(x+s[0]+1,y+s[1],'#f5efe4'); px(x+s[0],y+s[1]+1,'#f5efe4'); } }
+  // 荧光菇（十字）
+  { const {x,y}=tilePos(TL.GSHROOM);
+    for(let b=8;b<16;b++){ px(x+7,y+b,'#b8d8d0'); px(x+8,y+b,'#a8c8c0'); }
+    for(let a=4;a<12;a++)for(let b=3;b<9;b++){ const d=Math.hypot(a-7.5,b-8); if(d<4.4) px(x+a,y+b, d<2.5?'#3fd8c8':'#2aa898'); }
+    px(x+6,y+5,'#bffff4'); px(x+9,y+4,'#bffff4'); px(x+8,y+7,'#e0fffa'); }
+  // 荧光菌盖（实心）
+  rng=mulberry32(42); noiseFill(TL.GLOWCAP,['#3fd8c8','#35c2b4','#4ce4d4','#2aa898'],rng);
+  { const {x,y}=tilePos(TL.GLOWCAP); for(let i=0;i<8;i++) px(x+(rng()*16)|0,y+(rng()*16)|0,'#bffff4'); }
+  // 火把（十字）
+  { const {x,y}=tilePos(TL.TORCH);
+    for(let b=6;b<16;b++){ px(x+7,y+b,'#8a6a3c'); px(x+8,y+b,'#6e5230'); }
+    px(x+7,y+4,'#ffd54f'); px(x+8,y+4,'#ffd54f'); px(x+7,y+5,'#ffb52e'); px(x+8,y+5,'#ffb52e');
+    px(x+7,y+3,'#fff59d'); px(x+8,y+3,'#fff59d'); px(x+7,y+2,'#ff8c2e'); }
+  // 花（十字）
+  function flowerTile(i, petal, center){
+    const {x,y}=tilePos(i);
+    for(let b=9;b<16;b++) px(x+8,y+b,'#3e7d32');
+    px(x+7,y+12,'#3e7d32'); px(x+9,y+13,'#3e7d32');
+    px(x+8,y+5,petal); px(x+7,y+6,petal); px(x+9,y+6,petal); px(x+8,y+7,petal); px(x+8,y+6,center);
+    px(x+7,y+5,petal); px(x+9,y+5,petal);
+  }
+  flowerTile(TL.FLOWER_R,'#d63a2f','#ffd54f');
+  flowerTile(TL.FLOWER_Y,'#f2d13d','#b8860b');
+  // 杂草（十字）
+  rng=mulberry32(31);
+  { const {x,y}=tilePos(TL.TALLGRASS);
+    for(let k=0;k<6;k++){ const bx=2+((rng()*12)|0), h=6+((rng()*8)|0);
+      for(let b=0;b<h;b++) px(x+bx+(b>h-3?((rng()*2)|0):0), y+15-b, ['#5a8f3c','#4c7a32','#6ba348'][(rng()*3)|0]); } }
+  // 仙人掌
+  rng=mulberry32(32);
+  { const {x,y}=tilePos(TL.CACTUS_SIDE);
+    for(let a=0;a<16;a++)for(let b=0;b<16;b++){ let c=['#4e8f3a','#458234','#57a040'][(rng()*3)|0]; if(a%4===0)c='#3a6e2c'; px(x+a,y+b,c); }
+    for(let i=0;i<5;i++) px(x+(rng()*16)|0,y+(rng()*16)|0,'#d8e8c0'); }
+  { const {x,y}=tilePos(TL.CACTUS_TOP);
+    for(let a=0;a<16;a++)for(let b=0;b<16;b++){ const d=Math.max(Math.abs(a-7.5),Math.abs(b-7.5)); px(x+a,y+b, d>6?'#3a6e2c':(d>4?'#458234':'#57a040')); } }
+  // 樱花叶
+  rng=mulberry32(34); noiseFill(TL.PINKLEAVES,['#f2a7c3','#e895b5','#f7b8d0','#dd85a8'],rng);
+  { const {x,y}=tilePos(TL.PINKLEAVES); for(let i=0;i<18;i++) px(x+(rng()*16)|0,y+(rng()*16)|0,'#c97495'); for(let i=0;i<8;i++) px(x+(rng()*16)|0,y+(rng()*16)|0,'#ffe4f0'); }
+  // 基岩
+  rng=mulberry32(35); noiseFill(TL.BEDROCK,['#3a3a3a','#2f2f2f','#454545','#242424','#505050'],rng);
+}
+drawAllTiles();
+
+// ---------- 地形 ----------
+function radialT(x,z,cx,cz,rIn,rOut){
+  const d=Math.hypot(x-cx,z-cz);
+  if(d<=rIn) return 1; if(d>=rOut) return 0;
+  return 1-smooth01((d-rIn)/(rOut-rIn));
+}
+function blend(h,target,t){ return h+(target-h)*t; }
+function desertT(x,z){ return radialT(x,z,128,-48,30,48); }
+function cherryT(x,z){ return radialT(x,z,20,28,12,18); }
+function grottoT(x,z){ return radialT(x,z,-112,-128,16,27); }
+function terrainHf(x,z){
+  let h = 30 + fbm2(x*0.006, z*0.006, 4)*9;
+  const m = fbm2(x*0.0021+37.2, z*0.0021-11.8, 3);
+  const mm = Math.max(0, m-0.18)*1.9;
+  if(mm>0) h += mm*(10 + (fbm2(x*0.016+91.7, z*0.016+53.3, 4)*0.5+0.5)*30);
+  h = blend(h, 26+fbm2(x*0.05,z*0.05,2)*1.5, desertT(x,z));          // 龙骸荒漠
+  h = blend(h, 21+fbm2(x*0.07,z*0.07,2)*1.2, grottoT(x,z));           // 蘑菇秘境
+  h = blend(h, 22.5, radialT(x,z,0,-144,4,10));                        // 浮岛下镜湖
+  h = blend(h, 35, radialT(x,z,0,-92,4,12));                           // 虹桥山
+  h = blend(h, 33, radialT(x,z,64,48,12,22));                          // 神庙台地
+  h = blend(h, 31, radialT(x,z,-144,24,8,16));                         // 巫师塔
+  h = blend(h, 29, radialT(x,z,-48,96,10,18));                         // 符文阵
+  h = blend(h, 30, radialT(x,z,40,128,6,12));                          // 传送门
+  h = blend(h, 30, radialT(x,z,0,0,6,14));                             // 出生地
+  h = blend(h, 29, radialT(x,z,-96,-64,8,16));                         // 世界树
+  return Math.min(90, Math.max(4, h));
+}
+function terrainH(x,z){ return Math.floor(terrainHf(x,z)); }
+
+// ---------- 神话建筑（确定性印章，按区块索引） ----------
+const structByChunk = new Map();
+function S(x,y,z,id){
+  if(y<1||y>=H) return;
+  x=Math.round(x); y=Math.round(y); z=Math.round(z);
+  const cx=Math.floor(x/16), cz=Math.floor(z/16), k=cx+','+cz;
+  let a=structByChunk.get(k); if(!a){ a=[]; structByChunk.set(k,a); }
+  a.push([x-cx*16, y, z-cz*16, id]);
+}
+function fillBox(x0,y0,z0,x1,y1,z1,id,chance){
+  for(let x=Math.min(x0,x1);x<=Math.max(x0,x1);x++)
+    for(let y=Math.min(y0,y1);y<=Math.max(y0,y1);y++)
+      for(let z=Math.min(z0,z1);z<=Math.max(z0,z1);z++)
+        if(chance===undefined || hash3(x,y,z)<chance) S(x,y,z,id);
+}
+function sphere(cx,cy,cz,r,id,onlyAir){
+  const r2=r*r;
+  for(let x=Math.floor(cx-r);x<=cx+r;x++)for(let y=Math.floor(cy-r);y<=cy+r;y++)for(let z=Math.floor(cz-r);z<=cz+r;z++){
+    const d=(x-cx)*(x-cx)+(y-cy)*(y-cy)+(z-cz)*(z-cz);
+    if(d<=r2) S(x,y,z,id);
+  }
+}
+const wonders = [];   // {name,x,z,y,color}
+const zones = [];     // 树/洞穴排除区 {x,z,r}
+function addZone(x,z,r){ zones.push({x,z,r}); }
+function addWonder(name,x,z,color){ wonders.push({name,x:x,z:z,y:terrainH(x,z),color:color}); }
+
+function buildStructures(){
+  // ===== 1. 太阳神庙 =====
+  (function(){
+    const cx=64, cz=48, by=33; addZone(cx,cz,20); addWonder('太阳神庙',cx,cz,0xffcf5e);
+    const tiers=[[19,34,35],[13,36,37],[7,38,39]];
+    for(const [sz,y0,y1] of tiers){
+      const h=(sz-1)/2;
+      for(let x=cx-h;x<=cx+h;x++)for(let z=cz-h;z<=cz+h;z++)
+        for(let y=y0;y<=y1;y++) S(x,y,z, hash3(x,y,z)<0.2?B.MOSSY:B.BRICK);
+    }
+    // 南阶梯
+    for(let x=cx-2;x<=cx+1;x++){
+      S(x,34,cz+11,B.BRICK); S(x,34,cz+10,B.BRICK); S(x,35,cz+10,B.BRICK);
+      S(x,36,cz+8,B.BRICK);  S(x,36,cz+7,B.BRICK);  S(x,37,cz+7,B.BRICK);
+      S(x,38,cz+5,B.BRICK);  S(x,38,cz+4,B.BRICK);  S(x,39,cz+4,B.BRICK);
+    }
+    // 顶部祭坛
+    fillBox(cx-1,40,cz-1,cx+1,40,cz+1,B.CHISELED);
+    S(cx,41,cz,B.GOLD); S(cx,42,cz,B.CRYSTAL);
+    for(const [dx,dz] of [[-2,-2],[2,-2],[-2,2],[2,2]]) S(cx+dx,40,cz+dz,B.GLOW);
+    // 大理石柱 + 金顶 + 屋顶
+    for(const [dx,dz] of [[-3,-3],[3,-3],[-3,3],[3,3]]){
+      for(let y=40;y<=44;y++) S(cx+dx,y,cz+dz,B.MARBLE);
+      S(cx+dx,45,cz+dz,B.GOLD); S(cx+dx,46,cz+dz,B.TORCH);
+    }
+    for(let x=cx-4;x<=cx+4;x++)for(let z=cz-4;z<=cz+4;z++) S(x,47,z,B.CHISELED);
+    S(cx,48,cz,B.GOLD);
+    // 方尖碑
+    for(const [dx,dz] of [[-8,-8],[8,-8],[-8,8],[8,8]]){
+      for(let y=34;y<=36;y++) S(cx+dx,y,cz+dz,B.OBSIDIAN);
+      S(cx+dx,37,cz+dz,B.RUNE);
+    }
+    // 环廊火把
+    for(let i=0;i<8;i++){ const a=i*Math.PI/4; S(cx+Math.round(Math.cos(a)*9),34,cz+Math.round(Math.sin(a)*9),B.TORCH); }
+  })();
+
+  // ===== 2. 世界之树 =====
+  (function(){
+    const cx=-96, cz=-64, by=29; addZone(cx,cz,17); addWonder('世界之树',cx,cz,0x7ee06a);
+    for(let y=by+1;y<=by+34;y++){
+      const r=3.5-((y-by-1)/34)*1.6;
+      for(let dx=-4;dx<=4;dx++)for(let dz=-4;dz<=4;dz++)
+        if(Math.hypot(dx,dz)<=r) S(cx+dx,y,cz+dz,B.LOG);
+    }
+    // 根系
+    for(let k=0;k<6;k++){ const a=k*Math.PI/3+0.3;
+      for(let t=0;t<3;t++){ const x=cx+Math.round(Math.cos(a)*(3.5+t*1.2)), z=cz+Math.round(Math.sin(a)*(3.5+t*1.2));
+        for(let y=by-1;y<=by+2-t;y++) S(x,y,z,B.LOG); } }
+    // 树冠
+    sphere(cx,by+37,cz,10,B.LEAVES); sphere(cx+7,by+33,cz+3,6.5,B.LEAVES);
+    sphere(cx-6,by+34,cz-5,7,B.LEAVES); sphere(cx+2,by+32,cz-7,6,B.LEAVES);
+    sphere(cx-4,by+33,cz+7,6,B.LEAVES);
+    // 垂蔓
+    const vr=mulberry32(777);
+    for(let i=0;i<14;i++){ const a=vr()*Math.PI*2, r=6+vr()*4;
+      const x=cx+Math.round(Math.cos(a)*r), z=cz+Math.round(Math.sin(a)*r), len=3+((vr()*4)|0);
+      for(let d=0;d<len;d++) S(x,by+30-d,z,B.LEAVES); }
+    // 树冠平台
+    for(let dx=-7;dx<=7;dx++)for(let dz=-7;dz<=7;dz++){ const d=Math.hypot(dx,dz);
+      if(d>=2.5&&d<=6.5) S(cx+dx,by+17,cz+dz,B.PLANK); }
+    for(let k=0;k<4;k++){ const a=k*Math.PI/2; S(cx+Math.round(Math.cos(a)*6),by+18,cz+Math.round(Math.sin(a)*6),B.TORCH); }
+    // 悬挂荧光菇
+    for(let i=0;i<9;i++){ const a=vr()*Math.PI*2, r=3+vr()*6;
+      S(cx+Math.round(Math.cos(a)*r),by+29-((vr()*3)|0),cz+Math.round(Math.sin(a)*r),B.GSHROOM); }
+  })();
+
+  // ===== 3. 浮空群岛 + 彩虹桥 =====
+  (function(){
+    const cx=0, cz=-144, top=72; addZone(cx,cz,12); addWonder('浮空群岛',cx,cz,0x7ee6ff);
+    function isle(ix,iz,r,ty){
+      for(let dx=-r;dx<=r;dx++)for(let dz=-r;dz<=r;dz++){
+        const d=Math.hypot(dx,dz); if(d>r) continue;
+        S(ix+dx,ty,iz+dz,B.GRASS);
+        S(ix+dx,ty-1,iz+dz,B.DIRT); S(ix+dx,ty-2,iz+dz,B.DIRT);
+        const depth=Math.round(2+(r-d)*1.7);
+        for(let y=ty-3;y>=ty-depth;y--) S(ix+dx,y,iz+dz,B.STONE);
+      }
+    }
+    isle(cx,cz,9,top); isle(cx+15,cz+8,5,66); isle(cx-13,cz-9,5.5,80);
+    // 主岛镜池
+    for(const [dx,dz] of [[0,0],[1,0],[0,1],[1,1]]){ S(cx+dx,top,cz+dz,B.WATER); S(cx+dx,top-1,cz+dz,B.DIRT); }
+    // 山顶废墟
+    const rr=mulberry32(555);
+    for(let k=0;k<6;k++){ const a=k*Math.PI/3;
+      const x=cx-3+Math.round(Math.cos(a)*3), z=cz-4+Math.round(Math.sin(a)*3);
+      const h=1+((rr()*4)|0);
+      for(let y=top+1;y<=top+h;y++) S(x,y,z,B.MARBLE);
+    }
+    S(cx-3,top+1,cz-4,B.CHISELED); S(cx-3,top+2,cz-4,B.CRYSTAL); S(cx-2,top+1,cz-4,B.RUNE);
+    // 岛底悬晶
+    S(cx,top-24,cz,B.GLOW); S(cx,top-25,cz,B.CRYSTAL);
+    for(const [dx,dz] of [[4,3],[-5,2],[3,-5],[-3,-4]]) S(cx+dx,top+1,cz+dz,B.CRYSTAL);
+    // 副岛装饰
+    S(cx+15,67,cz+8,B.CRYSTAL); S(cx+15,68,cz+8,B.RUNE);
+    S(cx-13,81,cz-9,B.GLOWCAP); S(cx-13,82,cz-9,B.CRYSTAL);
+    // 虹桥起点平台
+    addZone(0,-97,7);
+    fillBox(-2,35,-99,2,35,-95,B.CHISELED);
+    for(let y=terrainH(0,-97);y<35;y++) fillBox(-1,y,-98,1,y,-96,B.BRICK);
+    S(0,36,-95,B.TORCH);
+    // 彩虹桥（彩色玻璃）
+    const rainbow=[B.GLASS_R,B.GLASS_O,B.GLASS_Y,B.GLASS_G,B.GLASS_B,B.GLASS_P];
+    const z0=-100, y0=35, y1=72, L=35; // z 从 -100 递减到 -135
+    for(let i=0;i<=L;i++){
+      const z=z0-i, y=Math.round(y0+(y1-y0)*i/L), col=rainbow[((i/2)|0)%6];
+      for(let x=-1;x<=1;x++) S(x,y,z,col);
+      if(i%6===3) S(-2,y+1,z,B.TORCH);
+    }
+  })();
+
+  // ===== 4. 龙骸荒漠 =====
+  (function(){
+    const cx=128, cz=-48; addZone(cx,cz,40); addWonder('龙骸荒漠',cx,cz,0xff9a5e);
+    const gy=terrainH(cx,cz);
+    // 脊柱
+    for(let x=106;x<=150;x++){ const t=(x-106)/44; const y=gy+4+Math.round(Math.sin(t*Math.PI)*4); S(x,y,cz,B.BONE); }
+    // 肋骨
+    for(const rx of [112,118,124,130,136,142]){
+      const t=(rx-106)/44, r=4.5+Math.sin(t*Math.PI)*2, sy=gy+4+Math.round(Math.sin(t*Math.PI)*4);
+      for(let a=0;a<=Math.PI;a+=Math.PI/14){
+        S(rx, sy+Math.round(Math.sin(a)*r*0.9), cz+Math.round(Math.cos(a)*r), B.BONE);
+      }
+    }
+    // 头颅
+    const hx=152, hy=gy+5;
+    fillBox(hx,hy,cz-2,hx+3,hy+2,cz+2,B.BONE);
+    S(hx+2,hy+2,cz-2,B.AIR); S(hx+2,hy+2,cz+2,B.AIR); // 眼窝
+    for(let k=0;k<3;k++){ S(hx+3+k,hy+3+k,cz-2-k,B.BONE); S(hx+3+k,hy+3+k,cz+2+k,B.BONE); } // 角
+    fillBox(hx+1,hy-1,cz-1,hx+4,hy-1,cz+1,B.BONE); // 颚
+    // 腿骨
+    for(const lx of [114,138]) for(const lz of [cz-4,cz+4]){
+      const y0=terrainH(lx,lz)+1;
+      for(let y=y0;y<gy+5;y++) S(lx,y,lz,B.BONE);
+    }
+    // 尾椎
+    for(let x=99;x<106;x++){ S(x,gy+1+(x-99),cz,B.BONE); }
+    // 散落骨
+    const br=mulberry32(999);
+    for(let i=0;i<6;i++){
+      const bx=cx-18+((br()*40)|0), bz=cz-15+((br()*30)|0);
+      S(bx, terrainH(bx,bz)+1, bz, B.BONE);
+    }
+  })();
+
+  // ===== 5. 符文石阵 =====
+  (function(){
+    const cx=-48, cz=96, by=29; addZone(cx,cz,14); addWonder('符文石阵',cx,cz,0x4de3c8);
+    for(let dx=-10;dx<=10;dx++)for(let dz=-10;dz<=10;dz++){
+      if(Math.hypot(dx,dz)<=10) S(cx+dx,by,cz+dz, hash3(cx+dx,by,cz+dz)<0.75?B.MOSSY:B.CHISELED);
+    }
+    for(let k=0;k<8;k++){
+      const a=k*Math.PI/4, x=cx+Math.round(Math.cos(a)*8), z=cz+Math.round(Math.sin(a)*8);
+      S(x,by+1,z,B.OBSIDIAN); S(x,by+2,z,B.RUNE); S(x,by+3,z,B.OBSIDIAN);
+      if(hash3(x,1,z)<0.5) S(x,by+4,z,B.OBSIDIAN);
+    }
+    fillBox(cx-1,by+1,cz-1,cx+1,by+1,cz+1,B.CHISELED);
+    S(cx,by+2,cz,B.CHISELED); S(cx,by+3,cz,B.CRYSTAL);
+    for(const [dx,dz] of [[-2,-2],[2,-2],[-2,2],[2,2]]){ S(cx+dx,by+1,cz+dz,B.CHISELED); S(cx+dx,by+2,cz+dz,B.TORCH); }
+  })();
+
+  // ===== 6. 巫师塔 =====
+  (function(){
+    const cx=-144, cz=24, by=31; addZone(cx,cz,13); addWonder('巫师塔',cx,cz,0xb98cff);
+    for(let y=by+1;y<=by+3;y++)
+      for(let dx=-6;dx<=6;dx++)for(let dz=-6;dz<=6;dz++){ const d=Math.hypot(dx,dz);
+        if(d>=4.5&&d<=5.5) S(cx+dx,y,cz+dz, hash3(dx,y,dz)<0.3?B.MOSSY:B.BRICK); }
+    for(let y=by+1;y<=by+24;y++)
+      for(let dx=-5;dx<=5;dx++)for(let dz=-5;dz<=5;dz++){ const d=Math.hypot(dx,dz);
+        if(d>=3.6&&d<=4.6){
+          let id=hash3(dx,y,dz)<0.25?B.MOSSY:B.BRICK;
+          const ang=Math.atan2(dz,dx);
+          for(const wy of [by+9,by+16,by+21]) if(y===wy||y===wy+1)
+            for(const wa of [0,Math.PI/2,Math.PI,-Math.PI/2])
+              if(Math.abs(((ang-wa+Math.PI*3)%(Math.PI*2))-Math.PI)<0.32) id=B.GLASS;
+          S(cx+dx,y,cz+dz,id);
+        } }
+    // 门
+    for(let y=by+1;y<=by+2;y++){ S(cx+4,y,cz,B.AIR); S(cx+4,y,cz+1,B.AIR); }
+    S(cx+4,by+3,cz,B.CHISELED); S(cx+4,by+3,cz+1,B.CHISELED);
+    S(cx+5,by+1,cz-1,B.TORCH); S(cx+5,by+1,cz+2,B.TORCH);
+    // 尖顶
+    for(let i=0;i<7;i++){ const r=5.5-i*0.8;
+      for(let dx=-6;dx<=6;dx++)for(let dz=-6;dz<=6;dz++)
+        if(Math.hypot(dx,dz)<=r) S(cx+dx,by+25+i,cz+dz,B.OBSIDIAN); }
+    S(cx,by+32,cz,B.GOLD); S(cx,by+33,cz,B.CRYSTAL);
+    // 悬浮水晶
+    for(let k=0;k<3;k++){ const a=k*Math.PI*2/3;
+      S(cx+Math.round(Math.cos(a)*7),by+18+k*3,cz+Math.round(Math.sin(a)*7),B.CRYSTAL); }
+    // 塔内灯
+    S(cx,by+20,cz,B.GLOW);
+  })();
+
+  // ===== 7. 水晶洞窟 =====
+  (function(){
+    const cx=96, cz=96; addZone(cx,cz,18); addWonder('水晶洞窟',cx,cz,0x8ce8ff);
+    const h0=terrainH(cx,cz);
+    // 入口拱门
+    for(let y=h0+1;y<=h0+3;y++){ S(cx-1,y,cz,B.CHISELED); S(cx+1,y,cz,B.CHISELED); }
+    S(cx-1,h0+4,cz,B.CHISELED); S(cx,h0+4,cz,B.RUNE); S(cx+1,h0+4,cz,B.CHISELED);
+    S(cx-2,h0+1,cz,B.TORCH); S(cx+2,h0+1,cz,B.TORCH);
+    // 斜隧道
+    for(let k=0;k<=12;k++) sphere(cx+k*0.7, h0-k*1.05, cz+k*0.7, 2.6, B.AIR);
+    // 主洞窟 + 侧室
+    sphere(cx+9, h0-13, cz+9, 8, B.AIR);
+    sphere(cx+15, h0-15, cz+4, 5, B.AIR);
+  })();
+
+  // ===== 8. 蘑菇秘境 =====
+  (function(){
+    const cx=-112, cz=-128; addZone(cx,cz,26); addWonder('蘑菇秘境',cx,cz,0xff9ad5);
+    const mr=mulberry32(333);
+    for(let i=0;i<7;i++){
+      const a=mr()*Math.PI*2, r=4+mr()*11;
+      const x=cx+Math.round(Math.cos(a)*r), z=cz+Math.round(Math.sin(a)*r);
+      const gy=terrainH(x,z), h=6+((mr()*4)|0), cr=4+((mr()*2)|0);
+      for(let y=gy+1;y<=gy+h;y++) for(let dx=-1;dx<=1;dx++)for(let dz=-1;dz<=1;dz++)
+        if(Math.hypot(dx,dz)<=1.3) S(x+dx,y,z+dz,B.STEM);
+      for(let dx=-cr;dx<=cr;dx++)for(let dz=-cr;dz<=cr;dz++){
+        const d=Math.hypot(dx,dz);
+        if(d<=cr) S(x+dx,gy+h+1,z+dz,B.CAP);
+        if(d<=cr-1.5) S(x+dx,gy+h+2,z+dz,B.CAP);
+        if(d<=cr-3) S(x+dx,gy+h+3,z+dz,B.CAP);
+      }
+    }
+    for(let i=0;i<5;i++){
+      const a=mr()*Math.PI*2, r=3+mr()*12;
+      const x=cx+Math.round(Math.cos(a)*r), z=cz+Math.round(Math.sin(a)*r);
+      const gy=terrainH(x,z), h=3+((mr()*3)|0);
+      for(let y=gy+1;y<=gy+h;y++) S(x,y,z,B.STEM);
+      sphere(x,gy+h+2,z,2.4,B.GLOWCAP);
+    }
+    // 中央小池
+    const gy=terrainH(cx,cz);
+    for(let dx=-1;dx<=1;dx++)for(let dz=-1;dz<=1;dz++){ S(cx+dx,gy,cz+dz,B.WATER); S(cx+dx,gy-1,cz+dz,B.DIRT); }
+  })();
+
+  // ===== 9. 暮色传送门（双向） =====
+  (function(){
+    addZone(40,128,10); addWonder('暮色传送门',40,128,0xff7ee2);
+    const by=terrainH(40,128);
+    buildPortalFrame(40,by+1,128,'x');
+    buildPortalFrame(5,73,-141,'z');
+  })();
+}
+function buildPortalFrame(cx,by,cz,axis){
+  const dx = axis==='x'?1:0, dz = axis==='x'?0:1;
+  for(let a=-3;a<=3;a++)for(let b=-3;b<=3;b++)
+    S(cx+a*dx+b*dz, by-1, cz+a*dz+b*dx, hash3(a,by,b)<0.7?B.MOSSY:B.CHISELED);
+  for(let y=by;y<=by+4;y++){ S(cx-2*dx,y,cz-2*dz,B.OBSIDIAN); S(cx+1*dx,y,cz+1*dz,B.OBSIDIAN); }
+  for(let a=-2;a<=1;a++) S(cx+a*dx,by+4,cz+a*dz,B.OBSIDIAN);
+  for(let a=-2;a<=1;a++) S(cx+a*dx,by,cz+a*dz,B.OBSIDIAN);
+  for(let a=-1;a<=0;a++)for(let y=by+1;y<=by+3;y++) S(cx+a*dx,y,cz+a*dz,B.PORTAL);
+  S(cx-2*dx,by+2,cz-2*dz,B.RUNE); S(cx+1*dx,by+2,cz+1*dz,B.RUNE);
+  S(cx-3*dx+2*dz,by,cz-3*dz+2*dx,B.CRYSTAL); S(cx+2*dx-2*dz,by,cz+2*dz-2*dx,B.CRYSTAL);
+}
+buildStructures();
+
+// ---------- 区块世界 ----------
+const chunks = new Map();   // "cx,cz" -> {data,meshes,meshed}
+const edits = new Map();    // "cx,cz" -> Map(idx->id)
+function ckey(cx,cz){ return cx+','+cz; }
+function idx(x,y,z){ return y*256+z*16+x; }
+function getBlockWorld(x,y,z){
+  if(y<0) return B.BEDROCK;
+  if(y>=H) return 0;
+  const cx=Math.floor(x/16), cz=Math.floor(z/16);
+  const c=chunks.get(ckey(cx,cz));
+  if(!c||!c.data) return 0;
+  return c.data[idx(x-cx*16,y,z-cz*16)];
+}
+function zonesNearChunk(cx,cz){
+  const mx=cx*16+8, mz=cz*16+8, out=[];
+  for(const z of zones) if(Math.hypot(mx-z.x,mz-z.z)<z.r+16) out.push(z);
+  return out;
+}
+function inZones(zs,x,z){ for(const zo of zs) if(Math.hypot(x-zo.x,z-zo.z)<zo.r) return true; return false; }
+
+// 树（确定性，跨区块裁剪）
+function treesForChunk(cx,cz){
+  const trees=[];
+  const h1=hash3(cx,917,cz), h2=hash3(cx,318,cz);
+  const wx=cx*16+((h1*16)|0), wz=cz*16+((h2*16)|0);
+  const forest=fbm2(wx*0.013+500,wz*0.013-300,2);
+  const g=terrainH(wx,wz);
+  const cherry=cherryT(wx,wz)>0.4;
+  let chance = forest>0.08?0.55:0.06;
+  if(cherry) chance=0.75;
+  if(hash3(cx,55,cz)<chance && g>SEA+1 && g<58 && desertT(wx,wz)<0.4 && grottoT(wx,wz)<0.5 && !inZones(zones,wx,wz)){
+    trees.push({x:wx,z:wz,g:g,cherry:cherry,seed:hash3(wx,7,wz)});
+  }
+  if(forest>0.2 && hash3(cx,913,cz)<0.3){
+    const wx2=cx*16+((hash3(cx,414,cz)*16)|0), wz2=cz*16+((hash3(cx,515,cz)*16)|0);
+    const g2=terrainH(wx2,wz2);
+    if(g2>SEA+1 && g2<58 && desertT(wx2,wz2)<0.4 && !inZones(zones,wx2,wz2) && Math.hypot(wx2-wx,wz2-wz)>4)
+      trees.push({x:wx2,z:wz2,g:g2,cherry:cherryT(wx2,wz2)>0.4,seed:hash3(wx2,9,wz2)});
+  }
+  return trees;
+}
+function stampTree(set,dx0,dz0,t){
+  const th=4+((t.seed*3)|0), leaf=t.cherry?B.PINKLEAVES:B.LEAVES;
+  for(let y=t.g+1;y<=t.g+th;y++) set(t.x,y,t.z,B.LOG);
+  for(let dy=t.g+th-2;dy<=t.g+th+1;dy++){
+    const r = dy<=t.g+th-1?2:1;
+    for(let dx=-r;dx<=r;dx++)for(let dz=-r;dz<=r;dz++){
+      if(Math.abs(dx)===r&&Math.abs(dz)===r&&r>1&&hash3(t.x+dx,dy,t.z+dz)<0.6) continue;
+      if(dx===0&&dz===0&&dy<=t.g+th) continue;
+      set(t.x+dx,dy,t.z+dz,leaf,true);
+    }
+  }
+  set(t.x,t.g+th+2,t.z,leaf,true);
+}
+
+function genChunkData(cx,cz){
+  const data=new Uint8Array(16*16*H);
+  const zs=zonesNearChunk(cx,cz);
+  for(let lx=0;lx<16;lx++)for(let lz=0;lz<16;lz++){
+    const wx=cx*16+lx, wz=cz*16+lz;
+    const h=terrainH(wx,wz);
+    const desert=desertT(wx,wz)>0.45, grotto=grottoT(wx,wz)>0.5;
+    const top=Math.max(h,SEA);
+    for(let y=0;y<=top;y++){
+      let id=0;
+      if(y<=h){
+        if(y===0) id=B.BEDROCK;
+        else if(y<3&&hash3(wx,y,wz)<0.5) id=B.BEDROCK;
+        else if(y===h) id = desert?B.SAND : (h>=60?B.SNOW : (h<=SEA+1?B.SAND : B.GRASS));
+        else if(y>=h-2) id = (desert||h<=SEA+1)?B.SAND:B.DIRT;
+        else id=B.STONE;
+        if(id!==B.BEDROCK && y>3 && y<h-1 && y<42){
+          if(!inZones(zs,wx,wz) && Noise.noise3(wx*0.055,y*0.075,wz*0.055)>0.58)
+            id = y<=6?B.LAVA:B.AIR;
+        }
+      } else if(y<=SEA) id=B.WATER;
+      if(id) data[idx(lx,y,lz)]=id;
+    }
+  }
+  // 地表植被
+  for(let lx=0;lx<16;lx++)for(let lz=0;lz<16;lz++){
+    const wx=cx*16+lx, wz=cz*16+lz;
+    const h=terrainH(wx,wz);
+    if(h>=H-2||h<0) continue;
+    const surf=data[idx(lx,h,lz)], above=data[idx(lx,h+1,lz)];
+    if(above!==0) continue;
+    const r=hash3(wx,133,wz);
+    if(surf===B.GRASS){
+      const cherry=cherryT(wx,wz)>0.4, grotto=grottoT(wx,wz)>0.5;
+      if(grotto){
+        if(r<0.10) data[idx(lx,h+1,lz)]=B.GSHROOM;
+        else if(r<0.13) data[idx(lx,h+1,lz)]=B.CAP;
+        else if(r<0.2) data[idx(lx,h,lz)]=B.MOSSY;
+      } else if(cherry){
+        if(r<0.10) data[idx(lx,h+1,lz)]=B.FLOWER_R;
+        else if(r<0.2) data[idx(lx,h+1,lz)]=B.FLOWER_Y;
+        else if(r<0.3) data[idx(lx,h+1,lz)]=B.TALLGRASS;
+      } else {
+        if(r<0.05) data[idx(lx,h+1,lz)]=B.TALLGRASS;
+        else if(r<0.062) data[idx(lx,h+1,lz)]=r<0.056?B.FLOWER_R:B.FLOWER_Y;
+      }
+    } else if(surf===B.SAND && desertT(wx,wz)>0.45){
+      if(r<0.008){ const ch=2+((hash3(wx,77,wz)*2)|0); for(let y=1;y<=ch;y++) if(h+y<H) data[idx(lx,h+y,lz)]=B.CACTUS; }
+      else if(r<0.02) data[idx(lx,h+1,lz)]=B.TALLGRASS;
+    }
+  }
+  // 树木（3x3 邻域印章）
+  function setter(wx,y,wz,id,onlyAir){
+    if(wx<cx*16||wx>=cx*16+16||wz<cz*16||wz>=cz*16+16||y<1||y>=H) return;
+    const i=idx(wx-cx*16,y,wz-cz*16);
+    if(onlyAir && data[i]!==0) return;
+    data[i]=id;
+  }
+  for(let dcx=-1;dcx<=1;dcx++)for(let dcz=-1;dcz<=1;dcz++)
+    for(const t of treesForChunk(cx+dcx,cz+dcz)) stampTree(setter,0,0,t);
+  // 神话建筑印章
+  const list=structByChunk.get(ckey(cx,cz));
+  if(list) for(const [lx,y,lz,id] of list) data[idx(lx,y,lz)]=id;
+  // 洞穴宝藏（水晶/荧石/荧光菇）——在建筑印章之后，水晶洞窟也能长出水晶
+  for(let lx=0;lx<16;lx++)for(let lz=0;lz<16;lz++){
+    const wx=cx*16+lx, wz=cz*16+lz;
+    for(let y=5;y<36;y++){
+      if(data[idx(lx,y,lz)]!==0) continue;
+      const below=data[idx(lx,y-1,lz)];
+      const r=hash3(wx,y,wz);
+      let sideStone=false;
+      if(data[idx(Math.max(0,lx-1),y,lz)]===B.STONE||data[idx(Math.min(15,lx+1),y,lz)]===B.STONE||
+         data[idx(lx,y,Math.max(0,lz-1))]===B.STONE||data[idx(lx,y,Math.min(15,lz+1))]===B.STONE) sideStone=true;
+      if(sideStone && r<0.022) data[idx(lx,y,lz)]=B.CRYSTAL;
+      else if(sideStone && r<0.045) data[idx(lx,y,lz)]=B.GLOW;
+      else if(below===B.STONE && r>0.5 && r<0.53) data[idx(lx,y,lz)]=B.GSHROOM;
+    }
+  }
+  // 玩家修改覆盖层
+  const ed=edits.get(ckey(cx,cz));
+  if(ed) for(const [i,id] of ed) data[i]=id;
+  return data;
+}
+function ensureData(cx,cz){
+  const k=ckey(cx,cz);
+  let c=chunks.get(k);
+  if(!c){ c={data:null,meshes:{},meshed:false}; chunks.set(k,c); }
+  if(!c.data){ c.data=genChunkData(cx,cz); }
+  return c;
+}
+
+// ---------- 网格化 ----------
+const FACES = [
+  { dir:[-1,0,0], shade:0.80, corners:[ {pos:[0,1,0],uv:[0,1]}, {pos:[0,0,0],uv:[0,0]}, {pos:[0,1,1],uv:[1,1]}, {pos:[0,0,1],uv:[1,0]} ] },
+  { dir:[ 1,0,0], shade:0.80, corners:[ {pos:[1,1,1],uv:[0,1]}, {pos:[1,0,1],uv:[0,0]}, {pos:[1,1,0],uv:[1,1]}, {pos:[1,0,0],uv:[1,0]} ] },
+  { dir:[0,-1,0], shade:0.55, corners:[ {pos:[1,0,1],uv:[1,0]}, {pos:[0,0,1],uv:[0,0]}, {pos:[1,0,0],uv:[1,1]}, {pos:[0,0,0],uv:[0,1]} ] },
+  { dir:[0, 1,0], shade:1.00, corners:[ {pos:[0,1,1],uv:[1,1]}, {pos:[1,1,1],uv:[0,1]}, {pos:[0,1,0],uv:[1,0]}, {pos:[1,1,0],uv:[0,0]} ] },
+  { dir:[0,0,-1], shade:0.68, corners:[ {pos:[1,0,0],uv:[0,0]}, {pos:[0,0,0],uv:[1,0]}, {pos:[1,1,0],uv:[0,1]}, {pos:[0,1,0],uv:[1,1]} ] },
+  { dir:[0,0, 1], shade:0.68, corners:[ {pos:[0,0,1],uv:[0,0]}, {pos:[1,0,1],uv:[1,0]}, {pos:[0,1,1],uv:[0,1]}, {pos:[1,1,1],uv:[1,1]} ] },
+];
+const EPS=0.35/256;
+function tileUV(t,u,v){
+  const col=t%16, row=(t/16)|0;
+  const u0=col/16+EPS, u1=(col+1)/16-EPS;
+  const v1=1-row/16-EPS, v0=1-(row+1)/16+EPS;
+  return [u0+(u1-u0)*u, v0+(v1-v0)*v];
+}
+let scene=null, atlasTex=null, MATS=null;
+function makeBuckets(){ return { op:{p:[],n:[],u:[],c:[],i:[]}, cr:{p:[],n:[],u:[],c:[],i:[]},
+  gl:{p:[],n:[],u:[],c:[],i:[]}, gc:{p:[],n:[],u:[],c:[],i:[]}, tr:{p:[],n:[],u:[],c:[],i:[]} }; }
+function pushQuad(bk, verts, uvs, normal, color){
+  const ndx=bk.p.length/3;
+  for(let i=0;i<4;i++){ bk.p.push(verts[i][0],verts[i][1],verts[i][2]);
+    bk.n.push(normal[0],normal[1],normal[2]);
+    bk.u.push(uvs[i][0],uvs[i][1]);
+    bk.c.push(color[0],color[1],color[2]); }
+  bk.i.push(ndx,ndx+1,ndx+2, ndx+2,ndx+1,ndx+3);
+}
+function bucketOf(cat){ return cat==='op'?'op':(cat==='cr'?'cr':(cat==='gl'?'gl':(cat==='gc'?'gc':'tr'))); }
+
+function buildChunkMesh(cx,cz){
+  const c=ensureData(cx,cz);
+  const data=c.data;
+  const wD=ensureData(cx-1,cz).data, eD=ensureData(cx+1,cz).data;
+  const nD=ensureData(cx,cz-1).data, sD=ensureData(cx,cz+1).data;
+  function gb(x,y,z){ // 仅处理越界（正交）邻居
+    if(y<0) return B.BEDROCK; if(y>=H) return 0;
+    if(x<0) return z>=0&&z<16?wD[y*256+z*16+(x+16)]:0;
+    if(x>15) return z>=0&&z<16?eD[y*256+z*16+(x-16)]:0;
+    if(z<0) return nD[y*256+(z+16)*16+x];
+    return sD[y*256+(z-16)*16+x];
+  }
+  const bk=makeBuckets();
+  for(let y=0;y<H;y++)for(let z=0;z<16;z++)for(let x=0;x<16;x++){
+    const id=data[y*256+z*16+x];
+    if(!id) continue;
+    const bl=BLOCKS[id], cat=bl.cat;
+    if(cat==='cr'||cat==='gc'){
+      const tile=bl.t.a, glow=cat==='gc';
+      const b2=glow?bk.gc:bk.cr;
+      const sh=glow?1.0:0.95, col=[sh,sh,sh];
+      const quads=[
+        [[0.15,0,0.15],[0.85,0,0.85],[0.15,1,0.15],[0.85,1,0.85]],
+        [[0.15,0,0.85],[0.85,0,0.15],[0.15,1,0.85],[0.85,1,0.15]]
+      ];
+      for(const q of quads){
+        const verts=q.map(p=>[x+p[0],y+p[1],z+p[2]]);
+        const uvs=[[0,0],[1,0],[0,1],[1,1]].map(uv=>tileUV(tile,uv[0],uv[1]));
+        pushQuad(b2,verts,uvs,[0,1,0],col);
+      }
+      continue;
+    }
+    const liquid=(id===B.WATER||id===B.LAVA);
+    const above=(y+1>=H)?0:data[(y+1)*256+z*16+x];
+    const lower=liquid&&above!==id;
+    const b2=bk[bucketOf(cat)];
+    for(const f of FACES){
+      const nx=x+f.dir[0], ny=y+f.dir[1], nz=z+f.dir[2];
+      const nid=(nx>=0&&nx<16&&nz>=0&&nz<16)
+        ? (ny<0?B.BEDROCK:(ny>=H?0:data[ny*256+nz*16+nx]))
+        : gb(nx,ny,nz);
+      if(cat==='tr'){
+        if(nid===id||isOpaque(nid)) continue;
+      } else {
+        if(isOpaque(nid)||nid===id) continue;
+      }
+      let tile;
+      if(bl.t.a!==undefined) tile=bl.t.a;
+      else if(f.dir[1]===1) tile=bl.t.t;
+      else if(f.dir[1]===-1) tile=bl.t.b;
+      else tile=bl.t.s;
+      let sh=f.shade;
+      if(cat==='gl'&&sh<0.9) sh=0.9;
+      if(liquid) sh=f.dir[1]===1?1.0:0.85;
+      const ndx=b2.p.length/3;
+      const tc=f.corners, td=f.dir;
+      const tcol=tile%16, trow=(tile/16)|0;
+      const u0=tcol*0.0625+EPS, u1=(tcol+1)*0.0625-EPS;
+      const v1=1-trow*0.0625-EPS, v0=1-(trow+1)*0.0625+EPS;
+      for(let ci=0;ci<4;ci++){
+        const cn=tc[ci], cp=cn.pos, cuv=cn.uv;
+        let py=cp[1];
+        if(lower&&py===1) py=0.88;
+        b2.p.push(x+cp[0], y+py, z+cp[2]);
+        b2.n.push(td[0],td[1],td[2]);
+        b2.u.push(u0+(u1-u0)*cuv[0], v0+(v1-v0)*cuv[1]);
+        b2.c.push(sh,sh,sh);
+      }
+      b2.i.push(ndx,ndx+1,ndx+2, ndx+2,ndx+1,ndx+3);
+    }
+  }
+  // 重建网格
+  for(const key of Object.keys(c.meshes)){
+    const m=c.meshes[key];
+    if(m){ scene.remove(m); m.geometry.dispose(); c.meshes[key]=null; }
+  }
+  const matFor={op:MATS.op, cr:MATS.cr, gl:MATS.gl, gc:MATS.gc, tr:MATS.tr};
+  for(const key of ['op','cr','gl','gc','tr']){
+    const b=bk[key];
+    if(b.i.length===0){ c.meshes[key]=null; continue; }
+    const g=new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(b.p,3));
+    g.setAttribute('normal', new THREE.Float32BufferAttribute(b.n,3));
+    g.setAttribute('uv', new THREE.Float32BufferAttribute(b.u,2));
+    g.setAttribute('color', new THREE.Float32BufferAttribute(b.c,3));
+    g.setIndex(b.i);
+    g.computeBoundingSphere();
+    const mesh=new THREE.Mesh(g, matFor[key]);
+    mesh.position.set(cx*16,0,cz*16);
+    scene.add(mesh);
+    c.meshes[key]=mesh;
+  }
+  c.meshed=true;
+}
+function disposeChunkMesh(c){
+  for(const key of Object.keys(c.meshes)){
+    const m=c.meshes[key];
+    if(m){ scene.remove(m); m.geometry.dispose(); c.meshes[key]=null; }
+  }
+  c.meshed=false;
+}
+function playerSet(x,y,z,id){
+  if(y<1||y>=H) return false;
+  const cx=Math.floor(x/16), cz=Math.floor(z/16), lx=x-cx*16, lz=z-cz*16;
+  const c=ensureData(cx,cz);
+  c.data[idx(lx,y,lz)]=id;
+  let ed=edits.get(ckey(cx,cz));
+  if(!ed){ ed=new Map(); edits.set(ckey(cx,cz),ed); }
+  ed.set(idx(lx,y,lz),id);
+  buildChunkMesh(cx,cz);
+  if(lx===0) buildChunkMesh(cx-1,cz);
+  if(lx===15) buildChunkMesh(cx+1,cz);
+  if(lz===0) buildChunkMesh(cx,cz-1);
+  if(lz===15) buildChunkMesh(cx,cz+1);
+  return true;
+}
+
+// ---------- 玩家 ----------
+const player = { x:0.5, y:40, z:8.5, vx:0, vy:0, vz:0, yaw:0, pitch:-0.05, fly:false, onGround:false };
+const SPAWN = { x:0.5, z:8.5 };
+function respawn(){
+  player.x=SPAWN.x; player.z=SPAWN.z;
+  player.y=terrainH(Math.floor(player.x),Math.floor(player.z))+1.01;
+  player.vx=player.vy=player.vz=0;
+}
+function collides(px,py,pz){
+  const x0=Math.floor(px-0.3), x1=Math.floor(px+0.3);
+  const y0=Math.floor(py), y1=Math.floor(py+1.79);
+  const z0=Math.floor(pz-0.3), z1=Math.floor(pz+0.3);
+  for(let x=x0;x<=x1;x++)for(let y=y0;y<=y1;y++)for(let z=z0;z<=z1;z++)
+    if(isSolid(getBlockWorld(x,y,z))) return true;
+  return false;
+}
+function moveAxis(axis,d){
+  if(d===0) return;
+  const steps=Math.ceil(Math.abs(d)/0.4), s=d/steps;
+  for(let i=0;i<steps;i++){
+    let nx=player.x, ny=player.y, nz=player.z;
+    if(axis==='x') nx+=s; else if(axis==='y') ny+=s; else nz+=s;
+    if(!collides(nx,ny,nz)){ player.x=nx; player.y=ny; player.z=nz; continue; }
+    if(axis==='y'){
+      if(s<0){ player.y=Math.floor(ny)+1; player.onGround=true; }
+      else { player.y=Math.floor(ny+1.8)-1.8-0.001; }
+      player.vy=0;
+    } else {
+      // 自动上台阶
+      if(player.onGround && !player.fly){
+        const py2=Math.floor(player.y)+1.002;
+        if(py2-player.y<=1.1 && !collides(nx,py2,nz)){
+          player.x=nx; player.y=py2; player.z=nz; continue;
+        }
+      }
+      if(axis==='x') player.vx=0; else player.vz=0;
+    }
+    return;
+  }
+}
+const keys={};
+function updatePlayer(dt){
+  const ix=(keys.KeyD?1:0)-(keys.KeyA?1:0);
+  const iz=(keys.KeyW?1:0)-(keys.KeyS?1:0);
+  const sin=Math.sin(player.yaw), cos=Math.cos(player.yaw);
+  let mx=-sin*iz+cos*ix, mz=-cos*iz-sin*ix;
+  const len=Math.hypot(mx,mz);
+  if(len>1){ mx/=len; mz/=len; }
+  const feetId=getBlockWorld(Math.floor(player.x),Math.floor(player.y+0.3),Math.floor(player.z));
+  const eyeId=getBlockWorld(Math.floor(player.x),Math.floor(player.y+1.62),Math.floor(player.z));
+  const inWater=(feetId===B.WATER||eyeId===B.WATER||feetId===B.LAVA||eyeId===B.LAVA);
+  let speed=player.fly?16:(keys.ShiftLeft?6.6:4.4);
+  if(inWater&&!player.fly) speed*=0.55;
+  const accel=player.fly?8:(player.onGround?12:4);
+  player.vx+=(mx*speed-player.vx)*Math.min(1,accel*dt);
+  player.vz+=(mz*speed-player.vz)*Math.min(1,accel*dt);
+  if(player.fly){
+    const vy=(keys.Space?1:0)-(keys.ShiftLeft?1:0);
+    player.vy+=(vy*12-player.vy)*Math.min(1,8*dt);
+  } else if(inWater){
+    player.vy-=10*dt;
+    if(keys.Space) player.vy+=32*dt;
+    player.vy=clamp(player.vy,-4,4.5);
+  } else {
+    player.vy-=27*dt;
+    if(player.vy<-45) player.vy=-45;
+    if(keys.Space&&player.onGround){ player.vy=8.8; player.onGround=false; }
+  }
+  player.onGround=false;
+  moveAxis('x',player.vx*dt);
+  moveAxis('z',player.vz*dt);
+  moveAxis('y',player.vy*dt);
+  if(!player.onGround && collides(player.x,player.y-0.04,player.z)) player.onGround=true;
+  if(player.y<-16) respawn();
+  return {inWater, eyeId};
+}
+
+// ---------- 体素射线（DDA） ----------
+function raycastVoxel(ox,oy,oz, dx,dy,dz, maxD){
+  let x=Math.floor(ox), y=Math.floor(oy), z=Math.floor(oz);
+  const stepX=dx>0?1:-1, stepY=dy>0?1:-1, stepZ=dz>0?1:-1;
+  const tdX=dx!==0?Math.abs(1/dx):Infinity;
+  const tdY=dy!==0?Math.abs(1/dy):Infinity;
+  const tdZ=dz!==0?Math.abs(1/dz):Infinity;
+  let tmX=dx!==0?(dx>0?(x+1-ox):(ox-x))*tdX:Infinity;
+  let tmY=dy!==0?(dy>0?(y+1-oy):(oy-y))*tdY:Infinity;
+  let tmZ=dz!==0?(dz>0?(z+1-oz):(oz-z))*tdZ:Infinity;
+  let nx=0,ny=0,nz=0, t=0;
+  for(let i=0;i<256;i++){
+    const id=getBlockWorld(x,y,z);
+    if(isTargetable(id)) return {x,y,z,nx,ny,nz,id};
+    if(tmX<tmY&&tmX<tmZ){ x+=stepX; t=tmX; tmX+=tdX; nx=-stepX; ny=0; nz=0; }
+    else if(tmY<tmZ){ y+=stepY; t=tmY; tmY+=tdY; nx=0; ny=-stepY; nz=0; }
+    else { z+=stepZ; t=tmZ; tmZ+=tdZ; nx=0; ny=0; nz=-stepZ; }
+    if(t>maxD) return null;
+  }
+  return null;
+}
+function lookDir(){
+  const cp=Math.cos(player.pitch);
+  return [-Math.sin(player.yaw)*cp, Math.sin(player.pitch), -Math.cos(player.yaw)*cp];
+}
+function raycast(maxD){ const d=lookDir(); return raycastVoxel(player.x,player.y+1.62,player.z,d[0],d[1],d[2],maxD); }
+
+// ---------- 声音（Web Audio 程序合成） ----------
+let AC=null, noiseBuf=null;
+function audio(){ if(!AC){ try{ AC=new (window.AudioContext||window.webkitAudioContext)(); }catch(e){} } return AC; }
+function sndNoise(dur,freq,vol){
+  const ac=audio(); if(!ac) return;
+  if(!noiseBuf){ noiseBuf=ac.createBuffer(1,ac.sampleRate*0.3,ac.sampleRate);
+    const d=noiseBuf.getChannelData(0); for(let i=0;i<d.length;i++) d[i]=Math.random()*2-1; }
+  const src=ac.createBufferSource(); src.buffer=noiseBuf;
+  const f=ac.createBiquadFilter(); f.type='lowpass'; f.frequency.value=freq;
+  const g=ac.createGain(); g.gain.setValueAtTime(vol,ac.currentTime);
+  g.gain.exponentialRampToValueAtTime(0.001,ac.currentTime+dur);
+  src.connect(f); f.connect(g); g.connect(ac.destination);
+  src.start(); src.stop(ac.currentTime+dur);
+}
+function sndBlip(f0,f1,dur,type,vol){
+  const ac=audio(); if(!ac) return;
+  const o=ac.createOscillator(); o.type=type||'square';
+  o.frequency.setValueAtTime(f0,ac.currentTime);
+  o.frequency.exponentialRampToValueAtTime(f1,ac.currentTime+dur);
+  const g=ac.createGain(); g.gain.setValueAtTime(vol||0.12,ac.currentTime);
+  g.gain.exponentialRampToValueAtTime(0.001,ac.currentTime+dur);
+  o.connect(g); g.connect(ac.destination);
+  o.start(); o.stop(ac.currentTime+dur);
+}
+function sndBreak(){ sndNoise(0.16,700,0.28); }
+function sndPlace(){ sndBlip(170,110,0.08,'square',0.14); }
+function sndSelect(){ sndBlip(520,520,0.04,'sine',0.06); }
+function sndPortal(){ sndBlip(280,900,0.45,'sine',0.18); sndNoise(0.4,2000,0.1); }
+
+// ---------- 粒子 ----------
+const PMAX=500;
+let pGeo=null, pPts=null;
+const pPos=new Float32Array(PMAX*3), pCol=new Float32Array(PMAX*3);
+const pVel=new Float32Array(PMAX*3), pLife=new Float32Array(PMAX);
+let pHead=0;
+function initParticles(){
+  for(let i=0;i<PMAX;i++){ pPos[i*3+1]=-9999; pLife[i]=0; }
+  pGeo=new THREE.BufferGeometry();
+  pGeo.setAttribute('position', new THREE.Float32BufferAttribute(pPos,3));
+  pGeo.setAttribute('color', new THREE.Float32BufferAttribute(pCol,3));
+  const m=new THREE.PointsMaterial({size:0.14, vertexColors:true});
+  pPts=new THREE.Points(pGeo,m);
+  pPts.frustumCulled=false;
+  scene.add(pPts);
+}
+function hexRGB(hex){ const n=parseInt(hex.slice(1),16); return [(n>>16&255)/255,(n>>8&255)/255,(n&255)/255]; }
+function spawnBurst(x,y,z,hex,n){
+  const rgb=hexRGB(hex);
+  for(let k=0;k<n;k++){
+    const i=pHead; pHead=(pHead+1)%PMAX;
+    pPos[i*3]=x+(Math.random()-0.5)*0.7; pPos[i*3+1]=y+(Math.random()-0.5)*0.7; pPos[i*3+2]=z+(Math.random()-0.5)*0.7;
+    pVel[i*3]=(Math.random()-0.5)*3.5; pVel[i*3+1]=Math.random()*4+1; pVel[i*3+2]=(Math.random()-0.5)*3.5;
+    const v=0.7+Math.random()*0.5;
+    pCol[i*3]=rgb[0]*v; pCol[i*3+1]=rgb[1]*v; pCol[i*3+2]=rgb[2]*v;
+    pLife[i]=0.5+Math.random()*0.4;
+  }
+}
+function updateParticles(dt){
+  for(let i=0;i<PMAX;i++){
+    if(pLife[i]<=0) continue;
+    pLife[i]-=dt;
+    if(pLife[i]<=0){ pPos[i*3+1]=-9999; continue; }
+    pVel[i*3+1]-=16*dt;
+    pPos[i*3]+=pVel[i*3]*dt; pPos[i*3+1]+=pVel[i*3+1]*dt; pPos[i*3+2]+=pVel[i*3+2]*dt;
+  }
+  pGeo.attributes.position.needsUpdate=true;
+  pGeo.attributes.color.needsUpdate=true;
+}
+
+// ---------- 破坏 / 放置 ----------
+function breakBlock(x,y,z){
+  const id=getBlockWorld(x,y,z);
+  if(id===0||id===B.BEDROCK) return;
+  playerSet(x,y,z,0);
+  const above=getBlockWorld(x,y+1,z);
+  if(isCross(above)) playerSet(x,y+1,z,0);
+  spawnBurst(x+0.5,y+0.5,z+0.5,BLOCKS[id].pc,14);
+  sndBreak();
+}
+function placeBlock(x,y,z,id){
+  if(y<1||y>=H) return;
+  if(!isReplaceable(getBlockWorld(x,y,z))) return;
+  if(BLOCKS[id].solid){
+    if(x+1>player.x-0.3&&x<player.x+0.3&&z+1>player.z-0.3&&z<player.z+0.3&&y+1>player.y&&y<player.y+1.8) return;
+  }
+  playerSet(x,y,z,id);
+  spawnBurst(x+0.5,y+0.5,z+0.5,BLOCKS[id].pc,5);
+  sndPlace();
+}
+
+// ---------- 天空 / 昼夜 ----------
+let camera=null, renderer=null, sunLight=null, hemiLight=null, sunSprite=null, moonSprite=null, stars=null;
+const clouds=[];
+let dayT=0.08;
+const DAY_LEN=480;
+function makeGlowSprite(inner,outer){
+  const cv=document.createElement('canvas'); cv.width=64; cv.height=64;
+  const c=cv.getContext('2d');
+  const g=c.createRadialGradient(32,32,4,32,32,30);
+  g.addColorStop(0,inner); g.addColorStop(0.5,outer); g.addColorStop(1,'rgba(0,0,0,0)');
+  c.fillStyle=g; c.fillRect(0,0,64,64);
+  const t=new THREE.CanvasTexture(cv);
+  return new THREE.Sprite(new THREE.SpriteMaterial({map:t, transparent:true, depthWrite:false, fog:false}));
+}
+function initSky(){
+  hemiLight=new THREE.HemisphereLight(0xbfd8ff,0x8a7a5a,0.7); scene.add(hemiLight);
+  sunLight=new THREE.DirectionalLight(0xffffff,0.8); scene.add(sunLight); scene.add(sunLight.target);
+  sunSprite=makeGlowSprite('rgba(255,240,180,1)','rgba(255,180,80,0.6)');
+  sunSprite.scale.set(70,70,1); scene.add(sunSprite);
+  moonSprite=makeGlowSprite('rgba(220,230,255,1)','rgba(140,160,220,0.5)');
+  moonSprite.scale.set(45,45,1); scene.add(moonSprite);
+  // 星星
+  const sp=[];
+  const sr=mulberry32(42);
+  for(let i=0;i<450;i++){
+    const a=sr()*Math.PI*2, b=Math.acos(sr()*2-1), r=600;
+    sp.push(r*Math.sin(b)*Math.cos(a), Math.abs(r*Math.cos(b))+30, r*Math.sin(b)*Math.sin(a));
+  }
+  const sg=new THREE.BufferGeometry();
+  sg.setAttribute('position', new THREE.Float32BufferAttribute(sp,3));
+  stars=new THREE.Points(sg, new THREE.PointsMaterial({color:0xffffff,size:1.6,sizeAttenuation:false,transparent:true,opacity:0,fog:false}));
+  stars.frustumCulled=false;
+  scene.add(stars);
+  // 云
+  const cm=new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:0.5,depthWrite:false});
+  const cr=mulberry32(7);
+  for(let i=0;i<22;i++){
+    const w=14+cr()*26, d=10+cr()*20;
+    const m=new THREE.Mesh(new THREE.BoxGeometry(w,2.5,d), cm);
+    m.position.set((cr()-0.5)*400, 106+cr()*10, (cr()-0.5)*400);
+    scene.add(m); clouds.push(m);
+  }
+}
+const skyDay=new THREE.Color(0x87ceeb), skySet=new THREE.Color(0xff9a5a), skyNight=new THREE.Color(0x0a0e20);
+const tmpCol=new THREE.Color(), sunDirV=new THREE.Vector3();
+function updateSky(dt, eyeId){
+  dayT=(dayT+dt/DAY_LEN)%1;
+  const ang=dayT*Math.PI*2, h=Math.sin(ang);
+  if(h>0.25) tmpCol.copy(skyDay);
+  else if(h>0) tmpCol.copy(skySet).lerp(skyDay,h/0.25);
+  else if(h>-0.15) tmpCol.copy(skyNight).lerp(skySet,(h+0.15)/0.15);
+  else tmpCol.copy(skyNight);
+  if(eyeId===B.WATER){ tmpCol.setHex(0x1a3a6e); }
+  if(eyeId===B.LAVA){ tmpCol.setHex(0x902008); }
+  scene.background=tmpCol;
+  if(scene.fog){ scene.fog.color.copy(tmpCol);
+    if(eyeId===B.WATER||eyeId===B.LAVA){ scene.fog.near=2; scene.fog.far=20; }
+    else { scene.fog.near=35; scene.fog.far=88; }
+  }
+  const sd=sunDirV.set(Math.cos(ang),Math.sin(ang),0.35);
+  const sl=Math.hypot(sd.x,sd.y,sd.z);
+  const sx=sd.x/sl, sy=sd.y/sl, sz=sd.z/sl;
+  sunLight.position.set(player.x+sx*120, player.y+sy*120, player.z+sz*120);
+  sunLight.target.position.set(player.x,player.y,player.z);
+  sunLight.intensity=clamp(h,0,1)*0.85+0.06;
+  sunLight.color.setHex(h<0.2?0xffb070:0xffffff);
+  hemiLight.intensity=0.22+clamp(h,0,1)*0.55;
+  sunSprite.position.set(camera.position.x+sx*420, camera.position.y+sy*420, camera.position.z+sz*420);
+  moonSprite.position.set(camera.position.x-sx*420, camera.position.y-sy*420, camera.position.z-sz*420);
+  stars.material.opacity=clamp(-h*4,0,0.9);
+  stars.position.copy(camera.position);
+  for(const c of clouds){
+    c.position.x+=2.2*dt;
+    if(c.position.x-player.x>260) c.position.x-=520;
+    if(player.x-c.position.x>260) c.position.x+=520;
+    if(c.position.z-player.z>260) c.position.z-=520;
+    if(player.z-c.position.z>260) c.position.z+=520;
+  }
+}
+
+// ---------- 奇观光柱 / 灯光 ----------
+const beams=[];
+function initBeacons(){
+  for(const w of wonders){
+    const g=new THREE.CylinderGeometry(0.9,0.9,200,8,1,true);
+    const m=new THREE.MeshBasicMaterial({color:w.color,transparent:true,opacity:0.3,blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide,fog:false});
+    const mesh=new THREE.Mesh(g,m);
+    mesh.position.set(w.x+0.5, w.y+100, w.z+0.5);
+    scene.add(mesh);
+    beams.push({mesh:mesh, phase:Math.random()*6});
+    const li=new THREE.PointLight(w.color,0.9,42,1);
+    li.position.set(w.x+0.5, w.y+6, w.z+0.5);
+    scene.add(li);
+  }
+}
+
+// ---------- UI ----------
+const hotbarEl=document.getElementById('hotbar');
+const toastEl=document.getElementById('toast');
+const guideEl=document.getElementById('guide');
+const guideList=document.getElementById('guideList');
+const debugEl=document.getElementById('debug');
+const flashEl=document.getElementById('flash');
+const waterTint=document.getElementById('watertint');
+const paletteEl=document.getElementById('palette');
+const palGrid=document.getElementById('palGrid');
+const overlayEl=document.getElementById('overlay');
+const playBtn=document.getElementById('playBtn');
+const loadNote=document.getElementById('loadNote');
+const PLACEABLE=[1,2,3,4,6,7,8,9,13,12,11,23,21,20,22,14,10,16,17,15,18,19,24,25,40,26,27,28,29,30,31,32,33,34,35,36,37,38,5];
+let hotbar=[1,2,3,6,8,7,9,10,27];
+let selSlot=0, toastTimer=null, debugOn=false, paletteOpen=false, started=false;
+function drawIcon(cv,id){
+  const ctx=cv.getContext('2d');
+  ctx.imageSmoothingEnabled=false;
+  ctx.clearRect(0,0,cv.width,cv.height);
+  const bl=BLOCKS[id];
+  const tile=bl.t.s!==undefined?bl.t.s:bl.t.a;
+  const sx=(tile%16)*16, sy=((tile/16)|0)*16;
+  ctx.drawImage(atlasCanvas,sx,sy,16,16,0,0,cv.width,cv.height);
+}
+function buildHotbar(){
+  hotbarEl.innerHTML='';
+  for(let i=0;i<9;i++){
+    const d=document.createElement('div'); d.className='slot'+(i===selSlot?' sel':'');
+    const num=document.createElement('span'); num.className='num'; num.textContent=i+1;
+    const cv=document.createElement('canvas'); cv.width=40; cv.height=40;
+    drawIcon(cv,hotbar[i]);
+    d.appendChild(num); d.appendChild(cv);
+    hotbarEl.appendChild(d);
+  }
+}
+function refreshHotbar(){
+  const slots=hotbarEl.children;
+  for(let i=0;i<9;i++){
+    slots[i].className='slot'+(i===selSlot?' sel':'');
+    drawIcon(slots[i].querySelector('canvas'),hotbar[i]);
+  }
+}
+function toast(msg){
+  toastEl.textContent=msg; toastEl.style.opacity=1;
+  clearTimeout(toastTimer);
+  toastTimer=setTimeout(()=>{ toastEl.style.opacity=0; },1600);
+}
+function buildPalette(){
+  palGrid.innerHTML='';
+  for(const id of PLACEABLE){
+    const d=document.createElement('div'); d.className='pal';
+    const cv=document.createElement('canvas'); cv.width=36; cv.height=36;
+    drawIcon(cv,id);
+    const nm=document.createElement('div'); nm.textContent=BLOCKS[id].n;
+    d.appendChild(cv); d.appendChild(nm);
+    d.addEventListener('click',()=>{
+      hotbar[selSlot]=id; refreshHotbar(); sndSelect();
+      toast('已放入快捷栏：'+BLOCKS[id].n);
+      closePalette();
+    });
+    palGrid.appendChild(d);
+  }
+}
+function openPalette(){
+  paletteOpen=true; paletteEl.style.display='block';
+  if(document.pointerLockElement) document.exitPointerLock();
+}
+function closePalette(){
+  paletteOpen=false; paletteEl.style.display='none';
+  if(started){
+    const cv=document.getElementById('game');
+    if(cv.requestPointerLock) cv.requestPointerLock();
+  }
+}
+const guideRows=[];
+function buildGuide(){
+  guideList.innerHTML=''; guideRows.length=0;
+  for(const w of wonders){
+    const row=document.createElement('div'); row.className='wrow';
+    const dot=document.createElement('span'); dot.className='wdot';
+    dot.style.background='#'+w.color.toString(16).padStart(6,'0');
+    dot.style.color=dot.style.background;
+    const nm=document.createElement('span'); nm.className='wname'; nm.textContent=w.name;
+    const ds=document.createElement('span'); ds.className='wdist';
+    const ar=document.createElement('span'); ar.className='warrow';
+    row.appendChild(dot); row.appendChild(nm); row.appendChild(ds); row.appendChild(ar);
+    guideList.appendChild(row);
+    guideRows.push({w:w, ds:ds, ar:ar});
+  }
+}
+const ARROWS=['↑','↗','→','↘','↓','↙','←','↖'];
+function updateGuide(){
+  for(const r of guideRows){
+    const dx=r.w.x-player.x, dz=r.w.z-player.z;
+    const dist=Math.hypot(dx,dz);
+    const targetYaw=Math.atan2(-dx,-dz);
+    let rel=targetYaw-player.yaw;
+    while(rel>Math.PI) rel-=Math.PI*2;
+    while(rel<-Math.PI) rel+=Math.PI*2;
+    const a=-rel;
+    let idxA=Math.round(a/(Math.PI/4))%8; if(idxA<0) idxA+=8;
+    r.ds.textContent=Math.round(dist)+'m';
+    r.ar.textContent=ARROWS[idxA];
+  }
+}
+
+// ---------- 输入 ----------
+const mouse={l:false,r:false};
+let breakCd=0, placeCd=0, portalCd=0;
+function setupInput(){
+  const cv=document.getElementById('game');
+  window.addEventListener('keydown',e=>{
+    if(e.code==='Tab'){ e.preventDefault(); guideEl.style.display=guideEl.style.display==='none'?'block':'none'; return; }
+    if(e.code==='F3'){ e.preventDefault(); debugOn=!debugOn; debugEl.style.display=debugOn?'block':'none'; return; }
+    if(e.code==='KeyE'){
+      if(paletteOpen) closePalette();
+      else if(started) openPalette();
+      return;
+    }
+    keys[e.code]=true;
+    if(e.code==='Space') e.preventDefault();
+    if(e.code==='KeyF'&&started){
+      player.fly=!player.fly; player.vy=0;
+      toast(player.fly?'🕊️ 飞行模式 开':'🚶 飞行模式 关');
+      sndSelect();
+    }
+    if(e.code==='KeyR'&&started){ respawn(); toast('✨ 已回到出生地'); }
+    if(e.code.indexOf('Digit')===0){
+      const n=parseInt(e.code.slice(5),10);
+      if(n>=1&&n<=9){ selSlot=n-1; refreshHotbar(); sndSelect(); toast('当前方块：'+BLOCKS[hotbar[selSlot]].n); }
+    }
+  });
+  window.addEventListener('keyup',e=>{ keys[e.code]=false; });
+  window.addEventListener('blur',()=>{ for(const k of Object.keys(keys)) keys[k]=false; mouse.l=mouse.r=false; });
+  window.addEventListener('wheel',e=>{
+    if(!started||paletteOpen) return;
+    selSlot=(selSlot+(e.deltaY>0?1:-1)+9)%9;
+    refreshHotbar(); sndSelect();
+    toast('当前方块：'+BLOCKS[hotbar[selSlot]].n);
+  },{passive:true});
+  cv.addEventListener('mousedown',e=>{
+    if(!started||paletteOpen) return;
+    if(!document.pointerLockElement){ cv.requestPointerLock(); return; }
+    if(e.button===0) mouse.l=true;
+    if(e.button===2) mouse.r=true;
+  });
+  window.addEventListener('mouseup',e=>{
+    if(e.button===0) mouse.l=false;
+    if(e.button===2) mouse.r=false;
+  });
+  window.addEventListener('contextmenu',e=>e.preventDefault());
+  window.addEventListener('mousemove',e=>{
+    if(!document.pointerLockElement) return;
+    player.yaw-=e.movementX*0.0024;
+    player.pitch-=e.movementY*0.0024;
+    player.pitch=clamp(player.pitch,-Math.PI/2+0.01,Math.PI/2-0.01);
+  });
+  document.addEventListener('pointerlockchange',()=>{
+    if(document.pointerLockElement){
+      overlayEl.style.display='none';
+    } else if(started&&!paletteOpen){
+      overlayEl.style.display='flex';
+      playBtn.textContent='点击继续冒险';
+      loadNote.textContent='已暂停 —— 世界仍在运转';
+    }
+  });
+  playBtn.addEventListener('click',()=>{
+    started=true;
+    audio();
+    overlayEl.style.display='none';
+    if(cv.requestPointerLock) cv.requestPointerLock();
+  });
+  document.getElementById('palClose').addEventListener('click',closePalette);
+  window.addEventListener('resize',()=>{
+    camera.aspect=window.innerWidth/window.innerHeight;
+    camera.updateProjectionMatrix();
+    renderer.setSize(window.innerWidth,window.innerHeight);
+  });
+}
+
+// ---------- 高亮框 ----------
+let hlBox=null;
+function initHighlight(){
+  const g=new THREE.BoxGeometry(1.002,1.002,1.002);
+  const e=new THREE.EdgesGeometry(g);
+  hlBox=new THREE.LineSegments(e,new THREE.LineBasicMaterial({color:0x000000,transparent:true,opacity:0.75}));
+  hlBox.visible=false;
+  scene.add(hlBox);
+}
+
+// ---------- 传送门 ----------
+function updatePortal(dt){
+  if(portalCd>0){ portalCd-=dt; return; }
+  const fx=Math.floor(player.x), fz=Math.floor(player.z);
+  for(const fy of [Math.floor(player.y),Math.floor(player.y+1.6)]){
+    if(getBlockWorld(fx,fy,fz)===B.PORTAL){
+      const dOver=Math.hypot(player.x-40,player.z-128);
+      if(dOver<8){ // 去浮空岛
+        player.x=0.5; player.y=74.2; player.z=-137.5;
+      } else { // 回大陆
+        player.x=40.5; player.y=terrainH(40,128)+1.2; player.z=132.5;
+      }
+      player.vx=player.vy=player.vz=0;
+      portalCd=2.5;
+      flashEl.style.opacity=0.9;
+      setTimeout(()=>{ flashEl.style.opacity=0; },120);
+      sndPortal();
+      toast('🌌 穿越暮色之门……');
+      return;
+    }
+  }
+}
+
+// ---------- 区块流式加载 ----------
+const MESH_R=5, DATA_R=7;
+let frameCount=0;
+function streamChunks(){
+  const pcx=Math.floor(player.x/16), pcz=Math.floor(player.z/16);
+  // 数据（近者优先，限量）
+  const needData=[];
+  for(let dx=-DATA_R;dx<=DATA_R;dx++)for(let dz=-DATA_R;dz<=DATA_R;dz++){
+    const c=chunks.get(ckey(pcx+dx,pcz+dz));
+    if(!c||!c.data) needData.push([dx*dx+dz*dz,pcx+dx,pcz+dz]);
+  }
+  needData.sort((a,b)=>a[0]-b[0]);
+  for(let i=0;i<Math.min(4,needData.length);i++) ensureData(needData[i][1],needData[i][2]);
+  // 网格
+  const needMesh=[];
+  for(let dx=-MESH_R;dx<=MESH_R;dx++)for(let dz=-MESH_R;dz<=MESH_R;dz++){
+    const cx=pcx+dx, cz=pcz+dz;
+    const c=chunks.get(ckey(cx,cz));
+    if(c&&c.data&&!c.meshed){
+      if(chunks.get(ckey(cx-1,cz))&&chunks.get(ckey(cx-1,cz)).data&&
+         chunks.get(ckey(cx+1,cz))&&chunks.get(ckey(cx+1,cz)).data&&
+         chunks.get(ckey(cx,cz-1))&&chunks.get(ckey(cx,cz-1)).data&&
+         chunks.get(ckey(cx,cz+1))&&chunks.get(ckey(cx,cz+1)).data)
+        needMesh.push([dx*dx+dz*dz,cx,cz]);
+    }
+  }
+  needMesh.sort((a,b)=>a[0]-b[0]);
+  for(let i=0;i<Math.min(2,needMesh.length);i++) buildChunkMesh(needMesh[i][1],needMesh[i][2]);
+  // 卸载
+  if(frameCount%120===0){
+    for(const [k,c] of chunks){
+      const [cx,cz]=k.split(',').map(Number);
+      const d=Math.max(Math.abs(cx-pcx),Math.abs(cz-pcz));
+      if(d>MESH_R+1&&c.meshed) disposeChunkMesh(c);
+      if(d>DATA_R+2){ disposeChunkMesh(c); chunks.delete(k); }
+    }
+  }
+}
+
+// ---------- 主循环 ----------
+const clock=new THREE.Clock();
+let fpsAcc=0, fpsN=0, fpsShow=0, lastFrame=0;
+function frame(t){
+  requestAnimationFrame(frame);
+  const dt=Math.min(0.05, clock.getDelta()||0.016);
+  frameCount++;
+  const st=updatePlayer(dt);
+  // 持续挖掘/放置
+  breakCd-=dt; placeCd-=dt;
+  if(document.pointerLockElement&&!paletteOpen){
+    if(mouse.l&&breakCd<=0){
+      const hit=raycast(8);
+      if(hit){ breakBlock(hit.x,hit.y,hit.z); breakCd=0.24; }
+    }
+    if(mouse.r&&placeCd<=0){
+      const hit=raycast(8);
+      if(hit&&(hit.nx||hit.ny||hit.nz)){
+        placeBlock(hit.x+hit.nx,hit.y+hit.ny,hit.z+hit.nz,hotbar[selSlot]);
+        placeCd=0.24;
+      }
+    }
+    const hit=raycast(8);
+    if(hit){ hlBox.visible=true; hlBox.position.set(hit.x+0.5,hit.y+0.5,hit.z+0.5); }
+    else hlBox.visible=false;
+  }
+  streamChunks();
+  updateSky(dt, st.eyeId);
+  waterTint.style.opacity=(st.eyeId===B.WATER)?1:0;
+  updateParticles(dt);
+  updatePortal(dt);
+  const time=t*0.001;
+  for(let i=0;i<beams.length;i++)
+    beams[i].mesh.material.opacity=0.22+0.14*Math.sin(time*2+beams[i].phase);
+  camera.position.set(player.x,player.y+1.62,player.z);
+  camera.rotation.order='YXZ';
+  camera.rotation.y=player.yaw;
+  camera.rotation.x=player.pitch;
+  if(frameCount%5===0) updateGuide();
+  fpsAcc+=dt; fpsN++;
+  if(fpsAcc>0.5){ fpsShow=Math.round(fpsN/fpsAcc); fpsAcc=0; fpsN=0; }
+  if(debugOn&&frameCount%15===0){
+    debugEl.textContent='FPS '+fpsShow+
+      '\nXYZ '+player.x.toFixed(1)+' / '+player.y.toFixed(1)+' / '+player.z.toFixed(1)+
+      '\n区块 '+Math.floor(player.x/16)+','+Math.floor(player.z/16)+
+      ' · 已载 '+chunks.size+' · 时刻 '+(dayT*24).toFixed(1)+'h'+
+      (player.fly?'\n🕊️ 飞行中':'');
+  }
+  renderer.render(scene,camera);
+}
+
+// ---------- 初始化 ----------
+function init(){
+  const cv=document.getElementById('game');
+  renderer=new THREE.WebGLRenderer({canvas:cv,antialias:true});
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,2));
+  renderer.setSize(window.innerWidth,window.innerHeight);
+  scene=new THREE.Scene();
+  scene.background=new THREE.Color(0x87ceeb);
+  scene.fog=new THREE.Fog(0x87ceeb,35,88);
+  camera=new THREE.PerspectiveCamera(75,window.innerWidth/window.innerHeight,0.1,1500);
+  atlasTex=new THREE.CanvasTexture(atlasCanvas);
+  atlasTex.magFilter=THREE.NearestFilter;
+  atlasTex.minFilter=THREE.NearestFilter;
+  atlasTex.generateMipmaps=false;
+  MATS={
+    op:new THREE.MeshLambertMaterial({map:atlasTex,vertexColors:true}),
+    cr:new THREE.MeshLambertMaterial({map:atlasTex,vertexColors:true,alphaTest:0.5,side:THREE.DoubleSide}),
+    gl:new THREE.MeshBasicMaterial({map:atlasTex,vertexColors:true}),
+    gc:new THREE.MeshBasicMaterial({map:atlasTex,vertexColors:true,alphaTest:0.5,side:THREE.DoubleSide}),
+    tr:new THREE.MeshLambertMaterial({map:atlasTex,vertexColors:true,transparent:true,side:THREE.DoubleSide,depthWrite:false})
+  };
+  initSky();
+  initParticles();
+  initHighlight();
+  initBeacons();
+  buildHotbar();
+  buildPalette();
+  buildGuide();
+  setupInput();
+  // 出生点同步生成
+  respawn();
+  const pcx=Math.floor(player.x/16), pcz=Math.floor(player.z/16);
+  for(let dx=-3;dx<=3;dx++)for(let dz=-3;dz<=3;dz++) ensureData(pcx+dx,pcz+dz);
+  for(let dx=-2;dx<=2;dx++)for(let dz=-2;dz<=2;dz++) buildChunkMesh(pcx+dx,pcz+dz);
+  loadNote.textContent='世界已就绪 · 建议电脑端 Chrome / Edge 浏览器';
+  requestAnimationFrame(frame);
+}
+init();
+
+// ---------- 测试钩子 ----------
+window.__mc={ chunks:chunks, edits:edits, structByChunk:structByChunk, genChunkData:genChunkData,
+  ensureData:ensureData, getBlockWorld:getBlockWorld, playerSet:playerSet, player:player,
+  terrainH:terrainH, terrainHf:terrainHf, raycastVoxel:raycastVoxel, wonders:wonders,
+  breakBlock:breakBlock, placeBlock:placeBlock, buildChunkMesh:buildChunkMesh, B:B, frame:frame };
+})();
+</script>
+</body>
+</html>
