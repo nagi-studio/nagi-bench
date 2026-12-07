@@ -174,7 +174,8 @@ More than a hundred model x harness x effort combinations have run these cases, 
 | MiMo v2.5 Pro<br><sub>Xiaomi</sub> | 03 | Claude Code · Max<br>MiMo Code · Max |
 | MiMo v2.5 Pro UltraSpeed<br><sub>Xiaomi</sub> | 05 | Web · Default |
 | Kimi K3.1 Pro<br><sub>Moonshot AI</sub> | 28 | Claude Code · High / Low / Max<br>Kimi Code · Max |
-| Kimi K3<br><sub>Moonshot AI</sub> | 12 | Claude Code · Max<br>Kimi Code · Max<br>Kimi Web · Max |
+| Kimi K3<br><sub>Moonshot AI</sub> | 13 | Claude Code · Max<br>Kimi Code · Max<br>Kimi Web · Max |
+| Kimi K2.8 Preview<br><sub>Moonshot AI</sub> | 06 | Claude Code · Max |
 | Kimi K2.7-Code<br><sub>Moonshot AI</sub> | 04 | Kimi Code · Thinking<br>Qoder · Default |
 | Kimi K2.6<br><sub>Moonshot AI</sub> | 02 | Kimi Code · Thinking |
 | MiniMax M3.1 Flash<br><sub>MiniMax</sub> | 06 | WorkBuddy · Ultra |
@@ -187,10 +188,10 @@ More than a hundred model x harness x effort combinations have run these cases, 
 | Qwen4-Max<br><sub>Alibaba</sub> | 14 | Claude Code · High / Max |
 | Qwen3.8-Max-Preview<br><sub>Alibaba</sub> | 06 | Qoder · Default<br>Qwen Studio Web · Thinking |
 | Qwen3.8-Max<br><sub>Alibaba</sub> | 05<br><sub>(showcase 05)</sub> | Qwen Work Assistant · Auto |
-| Qwen3.7-Max<br><sub>Alibaba</sub> | 03 | Qoder · Default |
+| Qwen 3.6 27B<br><sub>Alibaba</sub> | 01<br><sub>(showcase 01)</sub> | OMP · Default |
 | Qoder Ultimate<br><sub>Alibaba</sub> | 05 | Qoder · Default / Max |
 | Qwen 3.8 27B<br><sub>Alibaba</sub> | 01<br><sub>(showcase 01)</sub> | OMP · Default |
-| Qwen 3.6 27B<br><sub>Alibaba</sub> | 01<br><sub>(showcase 01)</sub> | OMP · Default |
+| Qwen3.7-Max<br><sub>Alibaba</sub> | 03 | Qoder · Default |
 | Step 3.7 Flash<br><sub>StepFun</sub> | 02 | Claude Code · High |
 | Spark X2.6<br><sub>iFlytek</sub> | 01 | Spark Web Agent · Reasoning |
 | Spark X2.5<br><sub>iFlytek</sub> | 01 | Spark Web Harness · Reasoning |
