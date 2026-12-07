@@ -174,8 +174,8 @@ More than a hundred model x harness x effort combinations have run these cases, 
 | MiMo v2.5 Pro<br><sub>Xiaomi</sub> | 03 | Claude Code · Max<br>MiMo Code · Max |
 | MiMo v2.5 Pro UltraSpeed<br><sub>Xiaomi</sub> | 05 | Web · Default |
 | Kimi K3.1 Pro<br><sub>Moonshot AI</sub> | 28 | Claude Code · High / Low / Max<br>Kimi Code · Max |
-| Kimi K3<br><sub>Moonshot AI</sub> | 13 | Claude Code · Max<br>Kimi Code · Max<br>Kimi Web · Max |
-| Kimi K2.8 Preview<br><sub>Moonshot AI</sub> | 06 | Claude Code · Max |
+| Kimi K3<br><sub>Moonshot AI</sub> | 14 | Claude Code · Max<br>Kimi Code · Max<br>Kimi Web · Max |
+| Kimi K2.8 Preview<br><sub>Moonshot AI</sub> | 07 | Claude Code · Max |
 | Kimi K2.7-Code<br><sub>Moonshot AI</sub> | 04 | Kimi Code · Thinking<br>Qoder · Default |
 | Kimi K2.6<br><sub>Moonshot AI</sub> | 02 | Kimi Code · Thinking |
 | MiniMax M3.1 Flash<br><sub>MiniMax</sub> | 06 | WorkBuddy · Ultra |
