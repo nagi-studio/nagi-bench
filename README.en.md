@@ -178,6 +178,7 @@ More than a hundred model x harness x effort combinations have run these cases, 
 | Kimi K2.8 Preview<br><sub>Moonshot AI</sub> | 07 | Claude Code · Max |
 | Kimi K2.7-Code<br><sub>Moonshot AI</sub> | 04 | Kimi Code · Thinking<br>Qoder · Default |
 | Kimi K2.6<br><sub>Moonshot AI</sub> | 02 | Kimi Code · Thinking |
+| MiniMax M4<br><sub>MiniMax</sub> | 05 | MiniMax Code · Max |
 | MiniMax M3.1 Flash<br><sub>MiniMax</sub> | 06 | WorkBuddy · Ultra |
 | MiniMax M3<br><sub>MiniMax</sub> | 03 | MiniMax Code Web · Thinking<br>Qoder · Default |
 | MiniMax M2.7<br><sub>MiniMax</sub> | 01 | MiniMax Code Web · Thinking |
