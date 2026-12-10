@@ -102,6 +102,15 @@ for (const f of readdirSync(modelsDir).filter((f) => f.endsWith('.json'))) {
       if (caseKind.get(caseId) === 'agent' && run?.evaluation === 'showcase') {
         errors.push(`models/${f}: ${where}.evaluation cannot be "showcase" for objective agent cases`)
       }
+      const usage = (run as { usage?: Record<string, unknown> })?.usage
+      if (usage !== undefined) {
+        const keys = ['inputTokens', 'outputTokens', 'cacheReadTokens', 'cacheWriteTokens']
+        if (typeof usage !== 'object' || usage === null || keys.some((k) => !Number.isInteger(usage[k]) || (usage[k] as number) < 0)) {
+          errors.push(`models/${f}: ${where}.usage needs non-negative integer ${keys.join(', ')}`)
+        } else if (usage.usd !== undefined && (typeof usage.usd !== 'number' || usage.usd < 0)) {
+          errors.push(`models/${f}: ${where}.usage.usd must be a non-negative number (USD at official API list price)`)
+        }
+      }
       const agentName = (run as { agentName?: unknown })?.agentName
       if (agentName !== undefined && (typeof agentName !== 'string' || !agentName.trim() || agentName.length > 20)) {
         errors.push(`models/${f}: ${where}.agentName must be a short non-empty string (max 20 chars)`)
