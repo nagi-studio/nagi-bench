@@ -1,0 +1,1 @@
+export default {base:'./',build:{modulePreload:false,rolldownOptions:{output:{format:'iife'}}},plugins:[{name:'classic',transformIndexHtml:{order:'post',handler:s=>s.replace('type="module" crossorigin','defer').replaceAll(' crossorigin','')}}]}

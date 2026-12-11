@@ -1,0 +1,1 @@
+export default {base:'./',build:{chunkSizeWarningLimit:600,modulePreload:false,rollupOptions:{output:{format:'iife'}}},plugins:[{name:'local-file',transformIndexHtml:{order:'post',handler:html=>html.replace('type="module" crossorigin','defer').replaceAll(' crossorigin','')}}]}
