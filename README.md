@@ -194,6 +194,7 @@ NAGI STUDIO 的 LLM 测评案例集：把「模型 × Harness × 思考配额」
 | Qwen 3.8 27B<br><sub>Alibaba</sub> | 01<br><sub>（仅展示 01）</sub> | OMP · Default |
 | Qwen3.7-Max<br><sub>Alibaba</sub> | 03 | Qoder · Default |
 | Qwen 3.6 27B<br><sub>Alibaba</sub> | 01<br><sub>（仅展示 01）</sub> | OMP · Default |
+| Step 5<br><sub>StepFun</sub> | 14 | Codex CLI · Max<br>Step Code · Max |
 | Step 3.7 Flash<br><sub>StepFun</sub> | 02 | Claude Code · High |
 | Spark X2.6<br><sub>iFlytek</sub> | 01 | Spark Web Agent · Reasoning |
 | Spark X2.5<br><sub>iFlytek</sub> | 01 | Spark Web Harness · Reasoning |

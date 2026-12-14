@@ -194,6 +194,7 @@ More than a hundred model x harness x effort combinations have run these cases, 
 | Qwen 3.8 27B<br><sub>Alibaba</sub> | 01<br><sub>(showcase 01)</sub> | OMP · Default |
 | Qwen3.7-Max<br><sub>Alibaba</sub> | 03 | Qoder · Default |
 | Qwen 3.6 27B<br><sub>Alibaba</sub> | 01<br><sub>(showcase 01)</sub> | OMP · Default |
+| Step 5<br><sub>StepFun</sub> | 14 | Codex CLI · Max<br>Step Code · Max |
 | Step 3.7 Flash<br><sub>StepFun</sub> | 02 | Claude Code · High |
 | Spark X2.6<br><sub>iFlytek</sub> | 01 | Spark Web Agent · Reasoning |
 | Spark X2.5<br><sub>iFlytek</sub> | 01 | Spark Web Harness · Reasoning |
