@@ -1,0 +1,1270 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#101b26" />
+  <title>AETHERIA · 苍穹遗迹</title>
+  <style>
+    :root {
+      --ink: #eaf8ff;
+      --muted: #9fb8c8;
+      --cyan: #75e7ff;
+      --gold: #f2cf83;
+      --panel: rgba(8, 18, 28, .76);
+      --line: rgba(157, 226, 255, .24);
+    }
+    * { box-sizing: border-box; }
+    html, body { width: 100%; height: 100%; margin: 0; overflow: hidden; background: #101b26; }
+    body {
+      color: var(--ink);
+      font-family: "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    #game { position: fixed; inset: 0; width: 100%; height: 100%; display: block; outline: none; touch-action: none; }
+    #vignette {
+      position: fixed; inset: 0; pointer-events: none; z-index: 2;
+      background: radial-gradient(circle at 50% 44%, transparent 42%, rgba(3, 10, 18, .18) 76%, rgba(2, 7, 12, .58) 120%);
+    }
+    #hud { position: fixed; inset: 0; z-index: 4; pointer-events: none; opacity: 0; transition: opacity .35s ease; }
+    body.playing #hud { opacity: 1; }
+    .glass {
+      background: linear-gradient(135deg, rgba(13, 30, 43, .82), rgba(6, 15, 24, .58));
+      border: 1px solid var(--line);
+      box-shadow: 0 12px 40px rgba(0, 0, 0, .22), inset 0 1px rgba(255, 255, 255, .05);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+    }
+    #brand { position: absolute; top: 24px; left: 26px; padding: 14px 18px 13px; border-radius: 4px 18px 18px 18px; }
+    #brand .eyebrow { color: var(--cyan); font-size: 10px; letter-spacing: .34em; text-transform: uppercase; }
+    #brand h1 { margin: 3px 0 2px; font-size: 22px; font-weight: 650; letter-spacing: .18em; }
+    #brand p { margin: 0; color: var(--muted); font-size: 11px; letter-spacing: .12em; }
+    #stats { position: absolute; top: 26px; right: 26px; min-width: 184px; padding: 11px 14px; border-radius: 14px 4px 14px 14px; font: 11px/1.75 ui-monospace, SFMono-Regular, Consolas, monospace; color: #b9d3e1; }
+    #stats b { color: var(--cyan); font-weight: 500; }
+    #help { position: absolute; left: 26px; bottom: 28px; width: 208px; padding: 14px 16px; border-radius: 16px 4px 16px 16px; }
+    #help h2 { margin: 0 0 9px; color: var(--gold); font-size: 10px; letter-spacing: .24em; font-weight: 600; }
+    .keyrow { display: flex; align-items: center; justify-content: space-between; margin: 6px 0; color: #b7cad6; font-size: 11px; }
+    kbd {
+      display: inline-block; min-width: 21px; padding: 2px 5px; border: 1px solid rgba(180, 225, 245, .25); border-bottom-color: rgba(180, 225, 245, .45);
+      border-radius: 4px; background: rgba(148, 211, 239, .08); color: #e9f8ff; font: 10px/1.3 ui-monospace, monospace; text-align: center;
+    }
+    #crosshair { position: absolute; left: 50%; top: 50%; width: 20px; height: 20px; transform: translate(-50%, -50%); filter: drop-shadow(0 1px 2px #000); }
+    #crosshair::before, #crosshair::after { content: ""; position: absolute; background: rgba(240, 252, 255, .92); border-radius: 1px; }
+    #crosshair::before { left: 9px; top: 2px; width: 2px; height: 16px; }
+    #crosshair::after { top: 9px; left: 2px; height: 2px; width: 16px; }
+    #target-label { position: absolute; left: 50%; top: calc(50% + 24px); transform: translateX(-50%); color: rgba(235, 249, 255, .82); font-size: 10px; letter-spacing: .14em; text-shadow: 0 1px 4px #000; opacity: 0; transition: opacity .15s; }
+    #hotbar { position: absolute; left: 50%; bottom: 25px; transform: translateX(-50%); display: flex; gap: 6px; padding: 7px; border-radius: 8px; }
+    .slot {
+      position: relative; width: 52px; height: 52px; border-radius: 4px; border: 1px solid rgba(171, 220, 241, .16);
+      background: rgba(3, 10, 17, .54); transition: transform .14s, border-color .14s, background .14s;
+    }
+    .slot.active { transform: translateY(-5px); border-color: var(--gold); background: rgba(242, 207, 131, .12); box-shadow: 0 0 18px rgba(242, 207, 131, .18); }
+    .block-icon { position: absolute; inset: 9px; image-rendering: pixelated; background-repeat: no-repeat; border-radius: 1px; box-shadow: inset -5px -6px rgba(0, 0, 0, .24), inset 4px 4px rgba(255, 255, 255, .1); }
+    .slot .num { position: absolute; top: 3px; left: 5px; color: #a7c0ce; font: 9px ui-monospace, monospace; }
+    .slot.active .num { color: var(--gold); }
+    #prompt {
+      position: absolute; left: 50%; bottom: 105px; transform: translateX(-50%) translateY(8px); padding: 9px 15px; border-radius: 30px;
+      color: #e9fbff; font-size: 12px; letter-spacing: .06em; opacity: 0; transition: .2s; white-space: nowrap;
+    }
+    #prompt.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+    #prompt kbd { margin-right: 7px; color: var(--gold); border-color: rgba(242, 207, 131, .4); }
+    #toast {
+      position: absolute; left: 50%; top: 17%; transform: translate(-50%, -8px); padding: 10px 18px; border-radius: 4px 14px 14px 14px;
+      font-size: 12px; letter-spacing: .08em; opacity: 0; transition: .25s; white-space: nowrap;
+    }
+    #toast.show { opacity: 1; transform: translate(-50%, 0); }
+    #overlay {
+      position: fixed; inset: 0; z-index: 10; display: grid; place-items: center; padding: 24px;
+      background: radial-gradient(circle at 50% 38%, rgba(24, 53, 70, .42), rgba(4, 11, 18, .88) 72%);
+      transition: opacity .45s ease, visibility .45s;
+    }
+    body.playing #overlay { opacity: 0; visibility: hidden; pointer-events: none; }
+    #menu {
+      position: relative; width: min(720px, 94vw); padding: 42px 46px 34px; text-align: center; border-radius: 6px 38px 6px 38px;
+      background: linear-gradient(145deg, rgba(11, 27, 39, .92), rgba(5, 14, 23, .9)); overflow: hidden;
+    }
+    #menu::before { content: ""; position: absolute; inset: 10px; border: 1px solid rgba(126, 216, 248, .12); border-radius: 2px 30px 2px 30px; pointer-events: none; }
+    .sigil { width: 58px; height: 58px; margin: 0 auto 17px; position: relative; transform: rotate(45deg); border: 1px solid rgba(117, 231, 255, .6); }
+    .sigil::before { content: ""; position: absolute; inset: 9px; border: 1px solid var(--gold); }
+    .sigil::after { content: ""; position: absolute; inset: 21px; background: var(--cyan); box-shadow: 0 0 22px var(--cyan); }
+    #menu .kicker { color: var(--cyan); font-size: 10px; letter-spacing: .48em; }
+    #menu h2 { margin: 8px 0 4px; font-size: clamp(34px, 6vw, 58px); line-height: 1.05; letter-spacing: .2em; font-weight: 300; text-indent: .2em; }
+    #menu .subtitle { color: var(--gold); font-size: 13px; letter-spacing: .42em; margin: 0 0 19px; text-indent: .42em; }
+    #menu .lore { max-width: 520px; margin: 0 auto 24px; color: #a9c1cf; font-size: 13px; line-height: 1.9; }
+    #loading-wrap { width: min(360px, 80%); margin: 0 auto 18px; }
+    #loading-text { display: flex; justify-content: space-between; color: #88a8b9; font-size: 10px; letter-spacing: .08em; margin-bottom: 7px; }
+    #loading-track { height: 2px; background: rgba(130, 205, 237, .14); overflow: hidden; }
+    #loading-bar { height: 100%; width: 4%; background: linear-gradient(90deg, var(--cyan), var(--gold)); box-shadow: 0 0 10px var(--cyan); transition: width .2s; }
+    #enter {
+      pointer-events: auto; cursor: pointer; border: 1px solid rgba(117, 231, 255, .5); border-radius: 3px 16px 3px 16px; padding: 13px 38px;
+      background: linear-gradient(135deg, rgba(48, 139, 169, .34), rgba(19, 54, 73, .5)); color: #effcff; font: 13px/1.2 inherit; letter-spacing: .24em; text-indent: .24em;
+      transition: .2s; box-shadow: inset 0 0 22px rgba(117, 231, 255, .06);
+    }
+    #enter:hover:not(:disabled) { border-color: var(--gold); background: rgba(72, 149, 170, .34); box-shadow: 0 0 26px rgba(117, 231, 255, .14); transform: translateY(-1px); }
+    #enter:disabled { cursor: wait; opacity: .48; }
+    #menu-controls { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px 18px; max-width: 520px; margin: 25px auto 0; padding-top: 20px; border-top: 1px solid rgba(142, 210, 237, .12); }
+    #menu-controls div { color: #88a5b5; font-size: 10px; letter-spacing: .04em; }
+    #menu-controls b { display: block; color: #d9f2fb; font-size: 11px; font-weight: 500; margin-bottom: 3px; }
+    #footer-note { margin-top: 20px; color: #587484; font-size: 9px; letter-spacing: .16em; }
+    #fatal { display: none; margin: 18px auto 0; max-width: 520px; color: #ffb4b4; font-size: 12px; line-height: 1.7; }
+    @media (max-width: 720px) {
+      #brand { top: 14px; left: 14px; padding: 10px 13px; } #brand h1 { font-size: 17px; }
+      #stats { top: 14px; right: 14px; min-width: 140px; font-size: 9px; }
+      #help { display: none; } #hotbar { bottom: 14px; gap: 3px; padding: 5px; }
+      .slot { width: 39px; height: 42px; } .block-icon { inset: 8px 6px; }
+      #menu { padding: 30px 20px 25px; } #menu-controls { grid-template-columns: repeat(2, 1fr); }
+      #prompt { bottom: 82px; font-size: 10px; }
+    }
+  </style>
+</head>
+<body>
+  <canvas id="game" tabindex="0" aria-label="AETHERIA 三维体素世界"></canvas>
+  <div id="vignette"></div>
+
+  <div id="hud">
+    <div id="brand" class="glass">
+      <div class="eyebrow">The First Age // 第一纪元</div>
+      <h1>AETHERIA</h1>
+      <p>苍穹遗迹 · 无限体素世界</p>
+    </div>
+    <div id="stats" class="glass">
+      <div>FPS <b id="fps">--</b> &nbsp; 区块 <b id="chunk-count">0</b></div>
+      <div>坐标 <b id="coords">0 / 0 / 0</b></div>
+      <div>模式 <b id="mode">步行</b> &nbsp; <span id="biome">晨星圣域</span></div>
+    </div>
+    <div id="help" class="glass">
+      <h2>旅者手册</h2>
+      <div class="keyrow"><span>移动</span><span><kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd></span></div>
+      <div class="keyrow"><span>跳跃 / 上升</span><kbd>Space</kbd></div>
+      <div class="keyrow"><span>冲刺 / 下降</span><span><kbd>Shift</kbd> / <kbd>Ctrl</kbd></span></div>
+      <div class="keyrow"><span>切换飞行</span><kbd>F</kbd></div>
+      <div class="keyrow"><span>破坏 / 放置</span><span><kbd>左键</kbd> / <kbd>右键</kbd></span></div>
+      <div class="keyrow"><span>选择方块</span><span><kbd>1—8</kbd> / 滚轮</span></div>
+      <div class="keyrow"><span>传送门共鸣</span><kbd>E</kbd></div>
+      <div class="keyrow"><span>释放鼠标</span><kbd>Esc</kbd></div>
+    </div>
+    <div id="crosshair"></div>
+    <div id="target-label"></div>
+    <div id="hotbar" class="glass"></div>
+    <div id="prompt" class="glass"><kbd>E</kbd><span>与苍穹传送门共鸣</span></div>
+    <div id="toast" class="glass"></div>
+  </div>
+
+  <div id="overlay">
+    <main id="menu" class="glass">
+      <div class="sigil"></div>
+      <div class="kicker">A WORLD BEYOND THE CLOUDS</div>
+      <h2>AETHERIA</h2>
+      <p class="subtitle">苍 穹 遗 迹</p>
+      <p class="lore">晨星神殿沉睡于永昼之地，世界树托起失落的王国，龙门守护着星河裂隙。踏入这片由远古噪声梦境塑成的世界，挖掘、建造，或循着传送门的微光飞向云端。</p>
+      <div id="loading-wrap">
+        <div id="loading-text"><span id="loading-label">正在唤醒世界</span><span id="loading-percent">0%</span></div>
+        <div id="loading-track"><div id="loading-bar"></div></div>
+      </div>
+      <button id="enter" disabled>正在生成遗迹…</button>
+      <div id="menu-controls">
+        <div><b>W A S D</b>探索世界</div><div><b>鼠标</b>自由环视</div><div><b>Space</b>跳跃 / 飞行上升</div>
+        <div><b>左键 / 右键</b>破坏 / 放置</div><div><b>1—8 / 滚轮</b>切换材质</div><div><b>F</b>切换创造飞行</div>
+      </div>
+      <div id="footer-note">程序化柏林噪声 · 无限区块 · 全部材质由 Canvas 实时绘制</div>
+      <div id="fatal"></div>
+    </main>
+  </div>
+
+  <script type="module">
+    const $ = (id) => document.getElementById(id);
+    const canvas = $("game");
+    const ui = {
+      fps: $("fps"), chunks: $("chunk-count"), coords: $("coords"), mode: $("mode"), biome: $("biome"),
+      target: $("target-label"), prompt: $("prompt"), toast: $("toast"), hotbar: $("hotbar"),
+      enter: $("enter"), loadingBar: $("loading-bar"), loadingLabel: $("loading-label"), loadingPercent: $("loading-percent")
+    };
+    let THREE = null;
+    const CS = 16, WORLD_H = 80, SEA = 24, VIEW_DISTANCE = 3, REACH = 7;
+    const AIR = 0, GRASS = 1, DIRT = 2, STONE = 3, SAND = 4, LOG = 5, LEAVES = 6, WATER = 7;
+    const MARBLE = 8, GOLD = 9, CRYSTAL = 10, BRICK = 11, GLOW = 12, PATH = 13, DARKSTONE = 14, SNOW = 15, MOSS = 16;
+    const BLOCKS = [null];
+    const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+    const lerp = (a, b, t) => a + (b - a) * t;
+    const smooth = (t) => t * t * (3 - 2 * t);
+    const key2 = (x, z) => `${x},${z}`;
+    const index3 = (x, y, z) => x + CS * (z + CS * y);
+    const isOpaque = (id) => id !== AIR && id !== WATER;
+    const isSolid = (id) => id !== AIR && id !== WATER;
+    const isTargetable = (id) => id !== AIR && id !== WATER;
+
+    function mulberry32(seed) {
+      return function () {
+        let t = seed += 0x6D2B79F5;
+        t = Math.imul(t ^ t >>> 15, t | 1);
+        t ^= t + Math.imul(t ^ t >>> 7, t | 61);
+        return ((t ^ t >>> 14) >>> 0) / 4294967296;
+      };
+    }
+    function hash2(x, z, seed = 0) {
+      let h = Math.imul(x | 0, 374761393) + Math.imul(z | 0, 668265263) + Math.imul(seed | 0, 1442695041);
+      h = Math.imul(h ^ h >>> 13, 1274126177);
+      return ((h ^ h >>> 16) >>> 0) / 4294967295;
+    }
+
+    class Perlin {
+      constructor(seed) {
+        const p = new Uint8Array(512), source = Array.from({ length: 256 }, (_, i) => i);
+        const random = mulberry32(seed);
+        for (let i = 255; i > 0; i--) {
+          const j = Math.floor(random() * (i + 1));
+          [source[i], source[j]] = [source[j], source[i]];
+        }
+        for (let i = 0; i < 512; i++) p[i] = source[i & 255];
+        this.p = p;
+      }
+      noise(x, y) {
+        const xi = Math.floor(x) & 255, yi = Math.floor(y) & 255;
+        const xf = x - Math.floor(x), yf = y - Math.floor(y);
+        const u = smooth(xf), v = smooth(yf), p = this.p;
+        const aa = p[p[xi] + yi], ab = p[p[xi] + yi + 1], ba = p[p[xi + 1] + yi], bb = p[p[xi + 1] + yi + 1];
+        return lerp(lerp(this.grad(aa, xf, yf), this.grad(ba, xf - 1, yf), u),
+                    lerp(this.grad(ab, xf, yf - 1), this.grad(bb, xf - 1, yf - 1), u), v) * 1.42;
+      }
+      grad(hash, x, y) {
+        switch (hash & 7) {
+          case 0: return x + y; case 1: return -x + y; case 2: return x - y; case 3: return -x - y;
+          case 4: return x; case 5: return -x; case 6: return y; default: return -y;
+        }
+      }
+      fbm(x, y, octaves = 4) {
+        let value = 0, amp = .5, freq = 1, total = 0;
+        for (let i = 0; i < octaves; i++) {
+          value += this.noise(x * freq, y * freq) * amp;
+          total += amp; amp *= .5; freq *= 2.03;
+        }
+        return value / total;
+      }
+    }
+    const terrainNoise = new Perlin(20261214);
+    const detailNoise = new Perlin(918273);
+
+    function riverCenter(x) { return Math.sin(x * .031) * 15 + Math.sin(x * .079 + 1.7) * 4; }
+    function terrainHeight(x, z) {
+      const spawnDist = Math.hypot(x, z);
+      let h = SEA + 5 + terrainNoise.fbm(x * .008, z * .008, 4) * 18 + terrainNoise.fbm(x * .034 + 40, z * .034, 3) * 4;
+      h += Math.max(0, terrainNoise.noise(x * .012 + 100, z * .012 - 50) - .16) * 56;
+      if (spawnDist < 31) {
+        const t = smooth(clamp((spawnDist - 22) / 9, 0, 1));
+        h = lerp(32, h, t);
+      }
+      const riverDist = Math.abs(z - riverCenter(x));
+      if (riverDist < 7 && spawnDist > 31) h = Math.min(h, SEA - 3 + riverDist * .42);
+      return clamp(Math.floor(h), 4, WORLD_H - 14);
+    }
+
+    function makeAtlas() {
+      const tileSize = 16, grid = 8, size = tileSize * grid;
+      const c = document.createElement("canvas"); c.width = c.height = size;
+      const ctx = c.getContext("2d");
+      const rgb = (hex) => [parseInt(hex.slice(1, 3), 16), parseInt(hex.slice(3, 5), 16), parseInt(hex.slice(5, 7), 16)];
+      const css = (col, a = 1) => `rgba(${col[0] | 0},${col[1] | 0},${col[2] | 0},${a})`;
+      const shade = (col, f) => [clamp(col[0] * f, 0, 255), clamp(col[1] * f, 0, 255), clamp(col[2] * f, 0, 255)];
+      const baseColors = ["#69a941", "#8a6744", "#8a6744", "#81878b", "#dfcf98", "#765036", "#a77b4d", "#397f3d", "#3b96c7", "#d7d5c8", "#e7b84e", "#63e7ef", "#465466", "#7fe9ef", "#b8a987", "#343444", "#e8f3f4", "#58754b", "#9a72e8"];
+      baseColors.forEach((hex, index) => {
+        const random = mulberry32(7000 + index * 97), col = rgb(hex), ox = (index % grid) * tileSize, oy = Math.floor(index / grid) * tileSize;
+        for (let y = 0; y < tileSize; y++) for (let x = 0; x < tileSize; x++) {
+          let f = .84 + random() * .28, alpha = 1, pixel = col;
+          if (index === 0) { f *= .88 + random() * .25; if (random() < .1) pixel = rgb("#91c95b"); }
+          if (index === 1) { pixel = y < 3 + Math.floor(random() * 3) ? rgb("#69a941") : col; f *= y < 5 ? 1.05 : .92; }
+          if (index === 2) { if (random() < .09) pixel = rgb("#65503b"); }
+          if (index === 3) { if (random() < .08) pixel = rgb("#62696d"); if ((x + y * 2) % 13 === 0) f *= .72; }
+          if (index === 4) { if (random() < .12) pixel = rgb("#c6b57f"); }
+          if (index === 5) { f *= .78 + ((x * 7) % 5) * .06; if (x % 5 === 0) f *= .72; }
+          if (index === 6) { const ring = Math.max(Math.abs(x - 7.5), Math.abs(y - 7.5)); f *= ring % 3 < 1 ? .76 : 1.08; }
+          if (index === 7) { pixel = random() < .28 ? rgb("#256632") : col; if (random() < .13) alpha = 0; f *= .8 + random() * .45; }
+          if (index === 8) { f *= .86 + Math.sin(y * 1.7 + x) * .13; if (y % 5 === 0) pixel = rgb("#79c7e8"); }
+          if (index === 9) { if ((x + y) % 9 === 0 || (x - y + 32) % 13 === 0) pixel = rgb("#9fa7a5"); f *= .95 + random() * .12; }
+          if (index === 10) { f *= x < 3 || y < 3 ? 1.22 : .88; if ((x + y) % 7 === 0) pixel = rgb("#fff0a6"); }
+          if (index === 11) { f *= .72 + ((x + y) % 5) * .1; if (x === y || x === y + 1) pixel = rgb("#d8ffff"); }
+          if (index === 12) { const mortar = y % 5 === 0 || (x + (Math.floor(y / 5) % 2) * 4) % 8 === 0; if (mortar) { pixel = rgb("#293443"); f = .8; } }
+          if (index === 13) { pixel = random() < .25 ? rgb("#e8ffff") : col; f *= 1 + random() * .28; }
+          if (index === 14) { if ((x * 3 + y) % 11 === 0) pixel = rgb("#817761"); f *= .92 + random() * .16; }
+          if (index === 15) { if (random() < .12) pixel = rgb("#56506c"); f *= .85 + random() * .25; }
+          if (index === 16) { pixel = random() < .08 ? rgb("#b8dce7") : col; f *= .96 + random() * .08; }
+          if (index === 17) { if (random() < .3) pixel = rgb("#7e9659"); if ((x + y) % 10 === 0) f *= .7; }
+          if (index === 18) { pixel = random() < .18 ? rgb("#f3d7ff") : col; f *= .82 + random() * .35; }
+          ctx.fillStyle = css(shade(pixel, f), alpha); ctx.fillRect(ox + x, oy + y, 1, 1);
+        }
+      });
+      return c;
+    }
+    const atlasCanvas = makeAtlas();
+    const atlasURL = atlasCanvas.toDataURL();
+
+    function defineBlock(id, name, tiles, color, category = "opaque", extra = {}) {
+      BLOCKS[id] = { id, name, tiles, color, category, ...extra };
+    }
+    defineBlock(GRASS, "晨露草方块", [1, 1, 0, 2, 1, 1], "#69a941");
+    defineBlock(DIRT, "古老泥土", [2, 2, 2, 2, 2, 2], "#8a6744");
+    defineBlock(STONE, "苍岩", [3, 3, 3, 3, 3, 3], "#81878b");
+    defineBlock(SAND, "月白沙砾", [4, 4, 4, 4, 4, 4], "#dfcf98");
+    defineBlock(LOG, "世界树木", [5, 5, 6, 6, 5, 5], "#765036");
+    defineBlock(LEAVES, "翡翠树冠", [7, 7, 7, 7, 7, 7], "#397f3d", "foliage");
+    defineBlock(WATER, "星河水", [8, 8, 8, 8, 8, 8], "#3b96c7", "water", { solid: false, targetable: false });
+    defineBlock(MARBLE, "神殿白玉", [9, 9, 9, 9, 9, 9], "#d7d5c8");
+    defineBlock(GOLD, "龙铸鎏金", [10, 10, 10, 10, 10, 10], "#e7b84e");
+    defineBlock(CRYSTAL, "苍穹水晶", [11, 11, 11, 11, 11, 11], "#63e7ef", "glow");
+    defineBlock(BRICK, "上古星砖", [12, 12, 12, 12, 12, 12], "#465466");
+    defineBlock(GLOW, "永恒明烛", [13, 13, 13, 13, 13, 13], "#7fe9ef", "glow");
+    defineBlock(PATH, "朝圣石道", [14, 14, 14, 14, 14, 14], "#b8a987");
+    defineBlock(DARKSTONE, "深渊玄石", [15, 15, 15, 15, 15, 15], "#343444");
+    defineBlock(SNOW, "极光积雪", [16, 16, 16, 16, 16, 16], "#e8f3f4");
+    defineBlock(MOSS, "苔痕古岩", [17, 17, 17, 17, 17, 17], "#58754b");
+
+    const HOTBAR = [GRASS, DIRT, STONE, LOG, LEAVES, MARBLE, GOLD, CRYSTAL];
+    const state = {
+      ready: false, playing: false, pointerFallback: false, selected: 0, fly: false, grounded: false, yaw: 0, pitch: 0,
+      drag: { active: false, moved: false, x: 0, y: 0 },
+      chunks: new Map(), edits: new Map(), editsByChunk: new Map(), desired: new Set(), buildQueue: [],
+      mouse: { left: false, right: false }, keys: new Set(), actionCooldown: 0, frame: 0, fps: 60,
+      portalCooldown: 0, toastTimer: 0, lastChunk: "", startedAt: 0, renderScale: 1, ignoreMouseUntil: 0, skipMouseMoves: 0, lastBuildMs: 0, lastBroken: null, lastPlaced: null
+    };
+    const player = { x: .5, y: 33.05, z: 8.5, vy: 0, height: 1.76, radius: .3, speed: 4.7 };
+
+    function initHotbar() {
+      ui.hotbar.innerHTML = "";
+      HOTBAR.forEach((id, i) => {
+        const slot = document.createElement("div"); slot.className = "slot" + (i === 0 ? " active" : ""); slot.dataset.slot = i;
+        const icon = document.createElement("div"); icon.className = "block-icon";
+        const tile = BLOCKS[id].tiles[2], col = tile % 8, row = Math.floor(tile / 8);
+        icon.style.backgroundImage = `url(${atlasURL})`;
+        icon.style.backgroundSize = "800% 800%";
+        icon.style.backgroundPosition = `${col / 7 * 100}% ${row / 7 * 100}%`;
+        const num = document.createElement("span"); num.className = "num"; num.textContent = i + 1;
+        slot.append(icon, num); slot.title = BLOCKS[id].name; ui.hotbar.appendChild(slot);
+      });
+    }
+    function selectSlot(index) {
+      state.selected = (index + HOTBAR.length) % HOTBAR.length;
+      [...ui.hotbar.children].forEach((el, i) => el.classList.toggle("active", i === state.selected));
+      const block = BLOCKS[HOTBAR[state.selected]];
+      toast(`已选择 · ${block.name}`);
+      sound("select");
+    }
+    function toast(message, duration = 1900) {
+      ui.toast.textContent = message; ui.toast.classList.add("show");
+      clearTimeout(state.toastTimer); state.toastTimer = setTimeout(() => ui.toast.classList.remove("show"), duration);
+    }
+    function setLoading(progress, label) {
+      const value = Math.round(clamp(progress, 0, 1) * 100);
+      ui.loadingBar.style.width = `${value}%`; ui.loadingPercent.textContent = `${value}%`;
+      if (label) ui.loadingLabel.textContent = label;
+    }
+    let audioContext = null;
+    function sound(type) {
+      if (!state.playing) return;
+      try {
+        audioContext ||= new (window.AudioContext || window.webkitAudioContext)();
+        if (audioContext.state === "suspended") audioContext.resume();
+        const now = audioContext.currentTime, osc = audioContext.createOscillator(), gain = audioContext.createGain();
+        const settings = { break: [130, 55, .09, "square"], place: [220, 90, .08, "triangle"], select: [520, 680, .045, "sine"], portal: [180, 880, .7, "sine"], jump: [170, 250, .06, "sine"] }[type] || [300, 200, .08, "sine"];
+        osc.type = settings[3]; osc.frequency.setValueAtTime(settings[0], now); osc.frequency.exponentialRampToValueAtTime(settings[1], now + settings[2]);
+        gain.gain.setValueAtTime(type === "portal" ? .06 : .035, now); gain.gain.exponentialRampToValueAtTime(.0001, now + settings[2]);
+        osc.connect(gain).connect(audioContext.destination); osc.start(now); osc.stop(now + settings[2] + .02);
+      } catch (_) { /* Audio is optional. */ }
+    }
+    initHotbar();
+    function getChunk(cx, cz) { return state.chunks.get(key2(cx, cz)); }
+    function getLocalBlock(data, x, y, z) {
+      if (x < 0 || x >= CS || z < 0 || z >= CS || y < 0 || y >= WORLD_H) return AIR;
+      return data[index3(x, y, z)];
+    }
+    function getBlock(x, y, z) {
+      if (y < 0) return STONE;
+      if (y >= WORLD_H) return AIR;
+      const cx = Math.floor(x / CS), cz = Math.floor(z / CS), chunk = getChunk(cx, cz);
+      if (!chunk) return AIR;
+      return chunk.data[index3(x - cx * CS, y, z - cz * CS)];
+    }
+    function setLocal(data, cx, cz, x, y, z, id) {
+      if (x < cx * CS || x >= (cx + 1) * CS || z < cz * CS || z >= (cz + 1) * CS || y < 0 || y >= WORLD_H) return;
+      data[index3(x - cx * CS, y, z - cz * CS)] = id;
+    }
+    function setBlock(x, y, z, id, record = true) {
+      if (y < 0 || y >= WORLD_H) return false;
+      const cx = Math.floor(x / CS), cz = Math.floor(z / CS), chunk = getChunk(cx, cz);
+      if (!chunk) return false;
+      const lx = x - cx * CS, lz = z - cz * CS, index = index3(lx, y, lz);
+      if (chunk.data[index] === id) return false;
+      chunk.data[index] = id;
+      if (record) {
+        state.edits.set(`${x},${y},${z}`, id);
+        let map = state.editsByChunk.get(key2(cx, cz));
+        if (!map) state.editsByChunk.set(key2(cx, cz), map = new Map());
+        map.set(index, id);
+      }
+      markChunkDirty(cx, cz);
+      if (lx === 0) markChunkDirty(cx - 1, cz);
+      if (lx === CS - 1) markChunkDirty(cx + 1, cz);
+      if (lz === 0) markChunkDirty(cx, cz - 1);
+      if (lz === CS - 1) markChunkDirty(cx, cz + 1);
+      return true;
+    }
+    function markChunkDirty(cx, cz) {
+      const chunk = getChunk(cx, cz);
+      if (!chunk || chunk.dirty) return;
+      chunk.dirty = true;
+      if (!state.buildQueue.some((item) => item.cx === cx && item.cz === cz)) state.buildQueue.push({ cx, cz, distance: 0 });
+    }
+
+    function plantTree(data, cx, cz, x, y, z, height, seed) {
+      for (let i = 0; i < height; i++) setLocal(data, cx, cz, x, y + i, z, LOG);
+      const top = y + height;
+      for (let dy = -2; dy <= 2; dy++) {
+        const radius = dy === 2 ? 1 : dy === -2 ? 2 : 3;
+        for (let dx = -radius; dx <= radius; dx++) for (let dz = -radius; dz <= radius; dz++) {
+          if (Math.abs(dx) + Math.abs(dz) > radius + 1) continue;
+          if (hash2(x + dx * 31, z + dz * 17, seed + dy) < .12) continue;
+          if (getLocalBlock(data, x + dx - cx * CS, top + dy, z + dz - cz * CS) === AIR) setLocal(data, cx, cz, x + dx, top + dy, z + dz, LEAVES);
+        }
+      }
+    }
+
+    function decorateChunk(data, cx, cz) {
+      for (let lz = 2; lz < CS - 2; lz++) for (let lx = 2; lx < CS - 2; lx++) {
+        const x = cx * CS + lx, z = cz * CS + lz, h = terrainHeight(x, z), spawnDist = Math.hypot(x, z);
+        if (spawnDist < 29 || h <= SEA + 1 || h > 51) continue;
+        const chance = hash2(x, z, 771);
+        if (chance < .014 && getLocalBlock(data, lx, h, lz) === GRASS) {
+          plantTree(data, cx, cz, x, h + 1, z, 4 + Math.floor(hash2(x, z, 9) * 3), 100);
+        } else if (chance > .997) {
+          const radius = 1 + Math.floor(hash2(x, z, 22) * 2);
+          for (let dx = -radius; dx <= radius; dx++) for (let dz = -radius; dz <= radius; dz++) for (let dy = 0; dy < radius; dy++) {
+            if (dx * dx + dz * dz + dy * dy <= radius * radius + 1) setLocal(data, cx, cz, x + dx, h + dy, z + dz, hash2(x + dx, z + dz, 88) < .25 ? MOSS : STONE);
+          }
+        }
+      }
+      const random = hash2(cx, cz, 2026), distance = Math.hypot(cx * CS + 8, cz * CS + 8);
+      if (random < .038 && distance > 72) {
+        const radius = 5 + Math.floor(hash2(cx, cz, 45) * 4), top = 54 + Math.floor(hash2(cx, cz, 46) * 16);
+        stampSkyIsland(data, cx, cz, cx * CS + 8, cz * CS + 8, top, radius, Math.floor(random * 100000), random > .018);
+      }
+    }
+
+    function applyStructures(data, cx, cz) {
+      stampSpawnTemple(data, cx, cz);
+      stampWorldTree(data, cx, cz);
+      stampDragonGate(data, cx, cz);
+      stampCrystalGrove(data, cx, cz);
+      stampElvenRuins(data, cx, cz);
+      stampFloatingIsland(data, cx, cz, -46, -62, 58, 13, 4401, true);
+      stampFloatingIsland(data, cx, cz, 58, -78, 64, 10, 9902, false);
+    }
+
+    function generateChunkData(cx, cz) {
+      const data = new Uint8Array(CS * CS * WORLD_H);
+      for (let lz = 0; lz < CS; lz++) for (let lx = 0; lx < CS; lx++) {
+        const x = cx * CS + lx, z = cz * CS + lz, h = terrainHeight(x, z);
+        let surface = h > 54 ? SNOW : h <= SEA + 1 ? SAND : GRASS;
+        if (h > SEA + 2 && hash2(x, z, 51) < .035) surface = MOSS;
+        for (let y = 0; y <= h; y++) {
+          let id = STONE;
+          if (y === h) id = surface;
+          else if (y >= h - 3) id = surface === SAND ? SAND : DIRT;
+          data[index3(lx, y, lz)] = id;
+        }
+        for (let y = h + 1; y <= SEA; y++) data[index3(lx, y, lz)] = WATER;
+      }
+      decorateChunk(data, cx, cz);
+      applyStructures(data, cx, cz);
+      const edits = state.editsByChunk.get(key2(cx, cz));
+      if (edits) for (const [index, id] of edits) data[index] = id;
+      return data;
+    }
+
+    function createChunk(cx, cz) {
+      const started = performance.now();
+      const chunk = { cx, cz, data: generateChunkData(cx, cz), group: new THREE.Group(), dirty: false, meshes: [] };
+      chunk.group.name = `chunk:${cx},${cz}`;
+      scene.add(chunk.group); state.chunks.set(key2(cx, cz), chunk);
+      buildChunkMesh(chunk); state.lastBuildMs = performance.now() - started;
+      for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) markChunkDirty(cx + dx, cz + dz);
+      return chunk;
+    }
+    function disposeChunk(chunk) {
+      scene.remove(chunk.group);
+      for (const mesh of chunk.meshes) { mesh.geometry.dispose(); chunk.group.remove(mesh); }
+      state.chunks.delete(key2(chunk.cx, chunk.cz));
+    }
+    function updateChunkStream(force = false) {
+      const pcx = Math.floor(player.x / CS), pcz = Math.floor(player.z / CS), centerKey = key2(pcx, pcz);
+      if (!force && centerKey === state.lastChunk && state.buildQueue.length === 0) return;
+      state.lastChunk = centerKey;
+      state.desired.clear();
+      for (let dz = -VIEW_DISTANCE; dz <= VIEW_DISTANCE; dz++) for (let dx = -VIEW_DISTANCE; dx <= VIEW_DISTANCE; dx++) {
+        if (dx * dx + dz * dz <= (VIEW_DISTANCE + .35) ** 2) state.desired.add(key2(pcx + dx, pcz + dz));
+      }
+      for (const key of state.desired) {
+        if (state.chunks.has(key)) continue;
+        const [cx, cz] = key.split(",").map(Number);
+        if (!state.buildQueue.some((item) => item.cx === cx && item.cz === cz)) state.buildQueue.push({ cx, cz, distance: (cx - pcx) ** 2 + (cz - pcz) ** 2 });
+      }
+      state.buildQueue.sort((a, b) => a.distance - b.distance);
+      for (const [key, chunk] of state.chunks) {
+        const distance = Math.hypot(chunk.cx - pcx, chunk.cz - pcz);
+        if (!state.desired.has(key) && distance > VIEW_DISTANCE + 1.2) disposeChunk(chunk);
+      }
+    }
+    function processChunkQueue(maxBuilds = 1) {
+      let built = 0;
+      while (state.buildQueue.length && built < maxBuilds) {
+        const job = state.buildQueue.shift(), key = key2(job.cx, job.cz);
+        let chunk = getChunk(job.cx, job.cz);
+        if (!chunk) {
+          if (!state.desired.has(key)) continue;
+          chunk = createChunk(job.cx, job.cz);
+        } else if (chunk.dirty) buildChunkMesh(chunk);
+        built++;
+      }
+      return built;
+    }
+
+    function saveWorld() {
+      try {
+        const edits = [...state.edits.entries()];
+        localStorage.setItem("aetheria-world-v1", JSON.stringify({ edits, player: { x: player.x, y: player.y, z: player.z, yaw: state.yaw, pitch: state.pitch } }));
+      } catch (_) { /* Storage may be unavailable or full. */ }
+    }
+    function loadWorld() {
+      try {
+        const raw = localStorage.getItem("aetheria-world-v1");
+        if (!raw) return;
+        const saved = JSON.parse(raw);
+        if (Array.isArray(saved.edits)) {
+          for (const entry of saved.edits) {
+            if (!Array.isArray(entry) || entry.length !== 2) continue;
+            const [key, id] = entry, parts = String(key).split(",").map(Number);
+            if (parts.length !== 3 || !parts.every(Number.isFinite) || !BLOCKS[id] && id !== AIR) continue;
+            const [x, y, z] = parts; state.edits.set(key, id);
+            const cx = Math.floor(x / CS), cz = Math.floor(z / CS), chunkKey = key2(cx, cz);
+            let map = state.editsByChunk.get(chunkKey); if (!map) state.editsByChunk.set(chunkKey, map = new Map());
+            map.set(index3(x - cx * CS, y, z - cz * CS), id);
+          }
+        }
+        if (saved.player && [saved.player.x, saved.player.y, saved.player.z].every(Number.isFinite)) {
+          player.x = saved.player.x; player.y = saved.player.y; player.z = saved.player.z;
+          state.yaw = Number(saved.player.yaw) || 0; state.pitch = Number(saved.player.pitch) || 0;
+        }
+      } catch (_) { /* Ignore corrupted saves. */ }
+    }
+    function stampBox(data, cx, cz, minX, maxX, minY, maxY, minZ, maxZ, callback) {
+      const x0 = Math.max(minX, cx * CS), x1 = Math.min(maxX, (cx + 1) * CS - 1);
+      const z0 = Math.max(minZ, cz * CS), z1 = Math.min(maxZ, (cz + 1) * CS - 1);
+      const y0 = Math.max(0, minY), y1 = Math.min(WORLD_H - 1, maxY);
+      for (let y = y0; y <= y1; y++) for (let z = z0; z <= z1; z++) for (let x = x0; x <= x1; x++) {
+        callback(x, y, z, getLocalBlock(data, x - cx * CS, y, z - cz * CS));
+      }
+    }
+    function putWorld(data, cx, cz, x, y, z, id, onlyAir = false) {
+      if (onlyAir && getLocalBlock(data, x - cx * CS, y, z - cz * CS) !== AIR) return;
+      setLocal(data, cx, cz, x, y, z, id);
+    }
+    function fillEllipsoid(data, cx, cz, x, y, z, rx, ry, rz, id, onlyAir = true, seed = 1) {
+      stampBox(data, cx, cz, Math.floor(x - rx), Math.ceil(x + rx), Math.floor(y - ry), Math.ceil(y + ry), Math.floor(z - rz), Math.ceil(z + rz), (wx, wy, wz) => {
+        const d = ((wx - x) / rx) ** 2 + ((wy - y) / ry) ** 2 + ((wz - z) / rz) ** 2;
+        if (d <= 1 && hash2(wx * 13 + wy, wz * 7 - wy, seed) > .06) putWorld(data, cx, cz, wx, wy, wz, id, onlyAir);
+      });
+    }
+    function drawLine(data, cx, cz, ax, ay, az, bx, by, bz, id, thickness = 0, onlyAir = false) {
+      const steps = Math.max(Math.abs(bx - ax), Math.abs(by - ay), Math.abs(bz - az)) * 2;
+      for (let i = 0; i <= steps; i++) {
+        const t = steps ? i / steps : 0, x = Math.round(lerp(ax, bx, t)), y = Math.round(lerp(ay, by, t)), z = Math.round(lerp(az, bz, t));
+        for (let dx = -thickness; dx <= thickness; dx++) for (let dy = -thickness; dy <= thickness; dy++) for (let dz = -thickness; dz <= thickness; dz++) {
+          if (dx * dx + dy * dy + dz * dz <= thickness * thickness + .2) putWorld(data, cx, cz, x + dx, y + dy, z + dz, id, onlyAir);
+        }
+      }
+    }
+
+    function stampSpawnTemple(data, cx, cz) {
+      if (cx * CS > 19 || (cx + 1) * CS <= -19 || cz * CS > 20 || (cz + 1) * CS <= -19) return;
+      stampBox(data, cx, cz, -15, 15, 32, 32, -15, 15, (x, y, z) => {
+        const r = Math.hypot(x, z);
+        if (r > 14.6) return;
+        let id = MARBLE;
+        if (r > 13.2) id = DARKSTONE;
+        else if (r < 4.2) id = (Math.abs(x) + Math.abs(z)) % 3 === 0 ? GOLD : PATH;
+        else if ((x + z) % 7 === 0) id = BRICK;
+        putWorld(data, cx, cz, x, y, z, id);
+      });
+      stampBox(data, cx, cz, -4, 4, 32, 32, 15, 19, (x, y, z) => putWorld(data, cx, cz, x, y, z, PATH));
+      const columns = [];
+      for (let i = 0; i < 12; i++) {
+        const angle = i / 12 * Math.PI * 2, x = Math.round(Math.cos(angle) * 12), z = Math.round(Math.sin(angle) * 12);
+        columns.push([x, z]);
+        stampBox(data, cx, cz, x - 1, x + 1, 33, 33, z - 1, z + 1, (wx, wy, wz) => putWorld(data, cx, cz, wx, wy, wz, MARBLE));
+        for (let y = 34; y <= 39; y++) putWorld(data, cx, cz, x, y, z, y === 36 ? GOLD : MARBLE);
+        stampBox(data, cx, cz, x - 1, x + 1, 40, 40, z - 1, z + 1, (wx, wy, wz) => putWorld(data, cx, cz, wx, wy, wz, MARBLE));
+        putWorld(data, cx, cz, x, 41, z, GLOW);
+      }
+      for (let i = 0; i < columns.length; i++) {
+        const a = columns[i], b = columns[(i + 1) % columns.length];
+        drawLine(data, cx, cz, a[0], 41, a[1], b[0], 41, b[1], BRICK);
+        const mx = Math.round((a[0] + b[0]) / 2), mz = Math.round((a[1] + b[1]) / 2);
+        putWorld(data, cx, cz, mx, 42, mz, GOLD);
+      }
+      for (const x of [-2, 2]) for (let y = 33; y <= 39; y++) putWorld(data, cx, cz, x, y, -5, y === 37 ? GLOW : DARKSTONE);
+      for (let x = -2; x <= 2; x++) putWorld(data, cx, cz, x, 40, -5, x === 0 ? GLOW : GOLD);
+      for (let x = -1; x <= 1; x++) for (let y = 33; y <= 38; y++) putWorld(data, cx, cz, x, y, -5, AIR);
+      for (const x of [-8, 8]) {
+        stampBox(data, cx, cz, x - 1, x + 1, 33, 34, 7, 9, (wx, wy, wz) => putWorld(data, cx, cz, wx, wy, wz, MARBLE));
+        putWorld(data, cx, cz, x, 35, 8, GOLD); putWorld(data, cx, cz, x, 36, 8, GLOW);
+      }
+    }
+
+    function stampWorldTree(data, cx, cz) {
+      const tx = 38, tz = -30, gy = terrainHeight(tx, tz);
+      if (cx * CS > tx + 17 || (cx + 1) * CS <= tx - 17 || cz * CS > tz + 17 || (cz + 1) * CS <= tz - 17) return;
+      for (let y = gy; y <= gy + 23; y++) {
+        const radius = y < gy + 15 ? 2.5 : 1.8;
+        stampBox(data, cx, cz, tx - 3, tx + 3, y, y, tz - 3, tz + 3, (x, wy, z) => {
+          if ((x - tx) ** 2 + (z - tz) ** 2 <= radius * radius) putWorld(data, cx, cz, x, wy, z, LOG);
+        });
+      }
+      for (let i = 0; i < 7; i++) {
+        const angle = i / 7 * Math.PI * 2, ex = tx + Math.round(Math.cos(angle) * (7 + i % 3)), ez = tz + Math.round(Math.sin(angle) * (7 + i % 3));
+        drawLine(data, cx, cz, tx, gy + 14 + i % 4, tz, ex, gy + 20 + i % 3, ez, LOG, 0);
+        fillEllipsoid(data, cx, cz, ex, gy + 22 + i % 3, ez, 5.5, 3.5, 5.5, LEAVES, true, 80 + i);
+      }
+      fillEllipsoid(data, cx, cz, tx, gy + 26, tz, 8, 4.5, 8, LEAVES, true, 222);
+      for (let i = 0; i < 8; i++) {
+        const angle = i / 8 * Math.PI * 2;
+        drawLine(data, cx, cz, tx, gy + 1, tz, tx + Math.round(Math.cos(angle) * 7), gy, tz + Math.round(Math.sin(angle) * 7), LOG, 0);
+      }
+      for (const [dx, dz] of [[-4, 3], [4, 2], [2, -5]]) {
+        putWorld(data, cx, cz, tx + dx, gy + 1, tz + dz, MARBLE);
+        for (let y = 2; y <= 4 + (dx + dz + 12) % 3; y++) putWorld(data, cx, cz, tx + dx, gy + y, tz + dz, CRYSTAL);
+      }
+      putWorld(data, cx, cz, tx, gy + 24, tz, GLOW);
+    }
+
+    function stampDragonGate(data, cx, cz) {
+      const gx = -38, gz = -28, gy = terrainHeight(gx, gz);
+      if (cx * CS > gx + 11 || (cx + 1) * CS <= gx - 11 || cz * CS > gz + 11 || (cz + 1) * CS <= gz - 11) return;
+      stampBox(data, cx, cz, gx - 8, gx + 8, gy, gy, gz - 8, gz + 8, (x, y, z) => {
+        const r = Math.hypot(x - gx, z - gz);
+        if (r < 8) putWorld(data, cx, cz, x, y, z, r > 6.7 ? MARBLE : (r < 3 ? PATH : DARKSTONE));
+      });
+      for (const side of [-1, 1]) {
+        const x = gx + side * 5;
+        for (let y = gy + 1; y <= gy + 12; y++) {
+          putWorld(data, cx, cz, x, y, gz, y % 4 === 0 ? GOLD : DARKSTONE);
+          putWorld(data, cx, cz, x + side, y, gz, DARKSTONE);
+        }
+        putWorld(data, cx, cz, x, gy + 13, gz, GOLD);
+      }
+      for (let x = gx - 6; x <= gx + 6; x++) putWorld(data, cx, cz, x, gy + 13, gz, Math.abs(x - gx) < 3 ? GOLD : BRICK);
+      for (let i = -3; i <= 3; i++) {
+        const y = gy + 11 - Math.abs(i);
+        putWorld(data, cx, cz, gx + i, y, gz, MARBLE);
+        if (Math.abs(i) === 2) putWorld(data, cx, cz, gx + i, y, gz + 1, CRYSTAL);
+      }
+      for (const side of [-1, 1]) for (let i = 0; i < 4; i++) {
+        const z = gz - 5 + i * 3, reach = 5 - i;
+        drawLine(data, cx, cz, gx, gy + 1, z, gx + side * reach, gy + 1, z + 2, MARBLE, 0);
+        drawLine(data, cx, cz, gx + side * reach, gy + 1, z + 2, gx + side * (reach - 1), gy + 3, z + 3, MARBLE, 0);
+      }
+      putWorld(data, cx, cz, gx, gy + 1, gz, GLOW);
+    }
+
+    function stampCrystalGrove(data, cx, cz) {
+      const x0 = 24, z0 = 24, gy = terrainHeight(x0, z0);
+      if (cx * CS > x0 + 12 || (cx + 1) * CS <= x0 - 12 || cz * CS > z0 + 12 || (cz + 1) * CS <= z0 - 12) return;
+      const spires = [[0, 0, 10, 2], [-6, 3, 6, 1], [6, 4, 8, 1], [-3, -6, 5, 1], [5, -5, 7, 1], [8, -1, 4, 1]];
+      for (const [dx, dz, height, radius] of spires) {
+        const x = x0 + dx, z = z0 + dz;
+        stampBox(data, cx, cz, x - 2, x + 2, gy, gy, z - 2, z + 2, (wx, wy, wz) => {
+          if (Math.abs(wx - x) + Math.abs(wz - z) < 3) putWorld(data, cx, cz, wx, wy, wz, (wx + wz) % 2 ? MARBLE : DARKSTONE);
+        });
+        for (let y = 1; y <= height; y++) {
+          const r = y > height * .68 ? 0 : radius;
+          for (let ox = -r; ox <= r; ox++) for (let oz = -r; oz <= r; oz++) if (ox * ox + oz * oz <= r * r + .2) putWorld(data, cx, cz, x + ox, gy + y, z + oz, y === 1 ? GLOW : CRYSTAL);
+        }
+      }
+    }
+
+    function stampElvenRuins(data, cx, cz) {
+      const x0 = -26, z0 = 18, gy = Math.max(SEA, terrainHeight(x0, z0));
+      if (cx * CS > x0 + 14 || (cx + 1) * CS <= x0 - 14 || cz * CS > z0 + 10 || (cz + 1) * CS <= z0 - 10) return;
+      for (let x = x0 - 12; x <= x0 + 12; x++) for (let z = z0 - 2; z <= z0 + 2; z++) putWorld(data, cx, cz, x, gy, z, (x + z) % 4 === 0 ? MOSS : MARBLE);
+      for (let i = -2; i <= 2; i++) {
+        const x = x0 + i * 5, height = 5 + (i + 3) % 3;
+        for (let y = 1; y <= height; y++) putWorld(data, cx, cz, x, gy + y, z0, y === height ? GOLD : MARBLE);
+        if (i < 2) drawLine(data, cx, cz, x, gy + height, z0, x + 5, gy + 5 + (i + 4) % 3, z0, BRICK);
+      }
+      for (const x of [x0 - 10, x0 + 10]) for (let y = 1; y <= 3; y++) putWorld(data, cx, cz, x, gy + y, z0 + 4, CRYSTAL);
+    }
+
+    function stampFloatingIsland(data, cx, cz, ix, iz, topY, radius, seed, shrine) {
+      if (cx * CS > ix + radius + 2 || (cx + 1) * CS <= ix - radius - 2 || cz * CS > iz + radius + 2 || (cz + 1) * CS <= iz - radius - 2) return;
+      stampBox(data, cx, cz, ix - radius - 2, ix + radius + 2, topY - 18, topY + 9, iz - radius - 2, iz + radius + 2, (x, y, z) => {
+        const dx = x - ix, dz = z - iz, d = Math.hypot(dx, dz), edge = radius * (.88 + detailNoise.noise(x * .12 + seed, z * .12) * .12);
+        if (d > edge) return;
+        const localTop = shrine && d < 5 ? topY : topY + Math.floor((detailNoise.noise(x * .09, z * .09 + seed) - .5) * 3);
+        const depth = Math.floor(3 + (1 - d / edge) * 11 + detailNoise.noise(x * .16, z * .16) * 2);
+        if (y > localTop || y < localTop - depth) return;
+        let id = y === localTop ? (hash2(x, z, seed) < .25 ? MOSS : GRASS) : y < localTop - depth * .55 ? DARKSTONE : STONE;
+        if (shrine && d < 4.8 && y === localTop) id = (Math.abs(dx) + Math.abs(dz)) % 3 === 0 ? GOLD : MARBLE;
+        putWorld(data, cx, cz, x, y, z, id);
+      });
+      if (shrine) {
+        for (const [dx, dz] of [[-3, -3], [3, -3], [-3, 3], [3, 3]]) {
+          for (let y = topY + 1; y <= topY + 5; y++) putWorld(data, cx, cz, ix + dx, y, iz + dz, y === topY + 5 ? GOLD : MARBLE);
+          putWorld(data, cx, cz, ix + dx, topY + 6, iz + dz, GLOW);
+        }
+        putWorld(data, cx, cz, ix, topY + 1, iz, DARKSTONE); putWorld(data, cx, cz, ix, topY + 2, iz, GLOW);
+        for (let a = 0; a < 8; a++) {
+          const angle = a / 8 * Math.PI * 2, x = ix + Math.round(Math.cos(angle) * 7), z = iz + Math.round(Math.sin(angle) * 7);
+          putWorld(data, cx, cz, x, topY + 1, z, CRYSTAL); putWorld(data, cx, cz, x, topY + 2, z, CRYSTAL);
+        }
+      }
+    }
+    function stampSkyIsland(data, cx, cz, x, z, top, radius, seed, ruin) {
+      stampFloatingIsland(data, cx, cz, x, z, top, radius, seed, false);
+      if (!ruin) return;
+      for (const [dx, dz] of [[-2, -2], [2, -2], [-2, 2], [2, 2]]) for (let y = 1; y <= 3; y++) putWorld(data, cx, cz, x + dx, top + y, z + dz, y === 3 ? GLOW : MARBLE);
+    }
+    let scene, camera, renderer, atlasTexture, opaqueMaterial, waterMaterial, glowMaterial;
+    let highlight, portalMesh, portalLight, portalParticles, clouds, sunLight;
+    const FACES = [
+      { dir: [1, 0, 0], corners: [[1, 0, 0], [1, 1, 0], [1, 1, 1], [1, 0, 1]], shade: .82 },
+      { dir: [-1, 0, 0], corners: [[0, 0, 1], [0, 1, 1], [0, 1, 0], [0, 0, 0]], shade: .74 },
+      { dir: [0, 1, 0], corners: [[0, 1, 1], [1, 1, 1], [1, 1, 0], [0, 1, 0]], shade: 1 },
+      { dir: [0, -1, 0], corners: [[0, 0, 0], [1, 0, 0], [1, 0, 1], [0, 0, 1]], shade: .52 },
+      { dir: [0, 0, 1], corners: [[1, 0, 1], [1, 1, 1], [0, 1, 1], [0, 0, 1]], shade: .9 },
+      { dir: [0, 0, -1], corners: [[0, 0, 0], [0, 1, 0], [1, 1, 0], [1, 0, 0]], shade: .68 }
+    ];
+    const AO_LEVELS = [.5, .69, .84, 1];
+    for (const face of FACES) {
+      face.axis = face.dir[0] ? 0 : face.dir[1] ? 1 : 2;
+      face.tangents = [0, 1, 2].filter((a) => a !== face.axis);
+      face.aoOffsets = face.corners.map((corner) => {
+        const base = [face.dir[0], face.dir[1], face.dir[2]];
+        const s1 = corner[face.tangents[0]] ? 1 : -1, s2 = corner[face.tangents[1]] ? 1 : -1;
+        const a = [...base], b = [...base], c = [...base];
+        a[face.tangents[0]] += s1; b[face.tangents[1]] += s2; c[face.tangents[0]] += s1; c[face.tangents[1]] += s2;
+        return [a, b, c];
+      });
+    }
+
+    function tileUV(tile, u, v) {
+      const col = tile % 8, row = Math.floor(tile / 8), pad = .035;
+      const u0 = (col + pad) / 8, u1 = (col + 1 - pad) / 8;
+      const v1 = 1 - (row + pad) / 8, v0 = 1 - (row + 1 - pad) / 8;
+      return [lerp(u0, u1, u), lerp(v0, v1, v)];
+    }
+    function faceVisible(id, neighbor) {
+      if (id === WATER) return neighbor === AIR;
+      if (neighbor === AIR || neighbor === WATER) return true;
+      if (neighbor === LEAVES && id !== LEAVES) return true;
+      return false;
+    }
+    function vertexAO(sample, x, y, z, face, cornerIndex) {
+      const offsets = face.aoOffsets[cornerIndex];
+      const side1 = isOpaque(sample(x + offsets[0][0], y + offsets[0][1], z + offsets[0][2])) ? 1 : 0;
+      const side2 = isOpaque(sample(x + offsets[1][0], y + offsets[1][1], z + offsets[1][2])) ? 1 : 0;
+      const cornerOcc = isOpaque(sample(x + offsets[2][0], y + offsets[2][1], z + offsets[2][2])) ? 1 : 0;
+      return AO_LEVELS[side1 && side2 ? 0 : 3 - side1 - side2 - cornerOcc];
+    }
+    function makeBuilder() { return { positions: [], normals: [], uvs: [], colors: [], indices: [] }; }
+    function addFace(builder, x, y, z, lx, lz, face, tile, id, sample) {
+      const start = builder.positions.length / 3, uvs = [[0, 0], [0, 1], [1, 1], [1, 0]];
+      const tint = BLOCKS[id].color;
+      const tr = parseInt(tint.slice(1, 3), 16) / 255, tg = parseInt(tint.slice(3, 5), 16) / 255, tb = parseInt(tint.slice(5, 7), 16) / 255;
+      for (let i = 0; i < 4; i++) {
+        const corner = face.corners[i];
+        const py = id === WATER && corner[1] === 1 ? .86 : corner[1];
+        builder.positions.push(x + corner[0], y + py, z + corner[2]);
+        builder.normals.push(...face.dir);
+        const uv = tileUV(tile, uvs[i][0], uvs[i][1]); builder.uvs.push(...uv);
+        const ao = id === WATER ? 1 : vertexAO(sample, lx, y, lz, face, i), light = face.shade * ao;
+        const variation = .94 + hash2(x * 5 + i, z * 7 + y, id) * .1;
+        builder.colors.push(tr * light * variation, tg * light * variation, tb * light * variation);
+      }
+      builder.indices.push(start, start + 1, start + 2, start, start + 2, start + 3);
+    }
+    function geometryFromBuilder(builder) {
+      const geometry = new THREE.BufferGeometry();
+      geometry.setAttribute("position", new THREE.Float32BufferAttribute(builder.positions, 3));
+      geometry.setAttribute("normal", new THREE.Float32BufferAttribute(builder.normals, 3));
+      geometry.setAttribute("uv", new THREE.Float32BufferAttribute(builder.uvs, 2));
+      geometry.setAttribute("color", new THREE.Float32BufferAttribute(builder.colors, 3));
+      geometry.setIndex(builder.indices); geometry.computeBoundingSphere();
+      return geometry;
+    }
+    function buildChunkMesh(chunk) {
+      for (const mesh of chunk.meshes) { chunk.group.remove(mesh); mesh.geometry.dispose(); }
+      chunk.meshes.length = 0;
+      const builders = { opaque: makeBuilder(), foliage: makeBuilder(), water: makeBuilder(), glow: makeBuilder() };
+      const ox = chunk.cx * CS, oz = chunk.cz * CS;
+      const grid = new Array(9);
+      for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) {
+        grid[(dz + 1) * 3 + dx + 1] = dx === 0 && dz === 0 ? chunk : getChunk(chunk.cx + dx, chunk.cz + dz);
+      }
+      const sample = (x, y, z) => {
+        if (y < 0) return STONE;
+        if (y >= WORLD_H) return AIR;
+        let lx = x, lz = z, cell = 4;
+        if (x < 0) { lx += CS; cell -= 1; } else if (x >= CS) { lx -= CS; cell += 1; }
+        if (z < 0) { lz += CS; cell -= 3; } else if (z >= CS) { lz -= CS; cell += 3; }
+        const source = grid[cell];
+        return source ? source.data[index3(lx, y, lz)] : AIR;
+      };
+      let maxY = 0;
+      for (let i = chunk.data.length - 1; i >= 0; i--) if (chunk.data[i]) { maxY = Math.floor(i / (CS * CS)); break; }
+      for (let y = 0; y <= maxY; y++) for (let z = 0; z < CS; z++) for (let x = 0; x < CS; x++) {
+        const id = chunk.data[index3(x, y, z)];
+        if (id === AIR) continue;
+        const block = BLOCKS[id], builder = builders[block.category];
+        for (let f = 0; f < 6; f++) {
+          const face = FACES[f], neighbor = sample(x + face.dir[0], y + face.dir[1], z + face.dir[2]);
+          if (faceVisible(id, neighbor)) addFace(builder, ox + x, y, oz + z, x, z, face, block.tiles[f], id, sample);
+        }
+      }
+      for (const category of ["opaque", "foliage", "glow", "water"]) {
+        const builder = builders[category];
+        if (!builder.positions.length) continue;
+        const material = category === "water" ? waterMaterial : category === "glow" ? glowMaterial : opaqueMaterial;
+        const mesh = new THREE.Mesh(geometryFromBuilder(builder), material);
+        mesh.name = `${chunk.group.name}:${category}`;
+        mesh.receiveShadow = true; mesh.castShadow = category !== "water";
+        if (category === "water") mesh.renderOrder = 2;
+        chunk.group.add(mesh); chunk.meshes.push(mesh);
+      }
+      chunk.dirty = false;
+    }
+
+    function createSky() {
+      const geometry = new THREE.SphereGeometry(360, 32, 18);
+      const material = new THREE.ShaderMaterial({
+        side: THREE.BackSide, depthWrite: false,
+        uniforms: { topColor: { value: new THREE.Color("#437ea6") }, horizonColor: { value: new THREE.Color("#d5e5df") }, lowColor: { value: new THREE.Color("#f1c99d") }, sunDir: { value: new THREE.Vector3(-.45, .48, -.62).normalize() } },
+        vertexShader: `varying vec3 vDir; void main(){ vDir = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }`,
+        fragmentShader: `varying vec3 vDir; uniform vec3 topColor; uniform vec3 horizonColor; uniform vec3 lowColor; uniform vec3 sunDir;
+          void main(){ float h = smoothstep(-0.08,0.72,vDir.y); vec3 col = mix(horizonColor,topColor,h); col = mix(lowColor,col,smoothstep(-0.28,0.08,vDir.y));
+          float sun = max(dot(normalize(vDir),sunDir),0.0); col += vec3(1.0,0.72,0.38)*pow(sun,180.0)*1.5; col += vec3(1.0,0.55,0.25)*pow(sun,12.0)*0.16;
+          float band = sin(vDir.y*38.0+vDir.x*7.0)*0.5+0.5; col += vec3(0.03,0.06,0.07)*band*smoothstep(0.15,0.6,vDir.y); gl_FragColor=vec4(col,1.0); }`
+      });
+      const sky = new THREE.Mesh(geometry, material); sky.name = "sky"; scene.add(sky); return sky;
+    }
+    let skyDome;
+    function createClouds() {
+      const count = 70, geometry = new THREE.BoxGeometry(1, 1, 1);
+      const material = new THREE.MeshLambertMaterial({ color: 0xf4fbff, transparent: true, opacity: .72, depthWrite: false });
+      clouds = new THREE.InstancedMesh(geometry, material, count); clouds.name = "clouds"; clouds.frustumCulled = false;
+      const random = mulberry32(5150), dummy = new THREE.Object3D();
+      for (let i = 0; i < count; i++) {
+        const scale = 4 + random() * 10;
+        dummy.position.set((random() - .5) * 230, 72 + random() * 18, (random() - .5) * 230);
+        dummy.scale.set(scale * (1.4 + random()), 1.2 + random() * 2, scale * (.7 + random() * .7));
+        dummy.rotation.y = random() * Math.PI; dummy.updateMatrix(); clouds.setMatrixAt(i, dummy.matrix);
+      }
+      scene.add(clouds);
+    }
+    function createPortal() {
+      const material = new THREE.ShaderMaterial({
+        transparent: true, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending,
+        uniforms: { uTime: { value: 0 } },
+        vertexShader: `varying vec2 vUv; void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}`,
+        fragmentShader: `varying vec2 vUv; uniform float uTime;
+          void main(){ vec2 p=vUv-0.5; float r=length(p*vec2(1.0,1.18)); float a=atan(p.y,p.x);
+          float swirl=sin(a*5.0+r*28.0-uTime*2.8)*0.5+0.5; float veins=pow(swirl,3.0);
+          vec3 col=mix(vec3(0.08,0.025,0.2),vec3(0.18,0.82,1.0),veins); col+=vec3(0.65,0.25,1.0)*pow(max(0.0,1.0-r*1.65),3.0);
+          float alpha=smoothstep(0.51,0.38,r)*(0.68+veins*0.3); gl_FragColor=vec4(col,alpha); }`
+      });
+      portalMesh = new THREE.Mesh(new THREE.PlaneGeometry(2.75, 5.7), material);
+      portalMesh.position.set(.5, 35.85, -4.48); portalMesh.name = "苍穹传送门"; scene.add(portalMesh);
+      portalLight = new THREE.PointLight(0x62dcff, 8, 18, 2); portalLight.position.set(.5, 36, -3.8); scene.add(portalLight);
+      const positions = [];
+      for (let i = 0; i < 90; i++) positions.push((Math.random() - .5) * 3.4, (Math.random() - .5) * 6.4, (Math.random() - .5) * .8);
+      const particlesGeometry = new THREE.BufferGeometry(); particlesGeometry.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
+      portalParticles = new THREE.Points(particlesGeometry, new THREE.PointsMaterial({ color: 0x9beeff, size: .055, transparent: true, opacity: .8, blending: THREE.AdditiveBlending, depthWrite: false }));
+      portalParticles.position.copy(portalMesh.position); scene.add(portalParticles);
+    }
+    let raycasterDirection;
+    const particles = [];
+    let particleGeometry, particleMaterials = new Map(), heldBlock, walkTime = 0;
+    const SKY_HOME = { x: -42.5, y: 59.05, z: -61.5 };
+    const SPAWN_HOME = { x: .5, y: 33.05, z: 8.5 };
+
+    function collidesAt(x, y, z) {
+      const r = player.radius, eps = .001;
+      const minX = Math.floor(x - r + eps), maxX = Math.floor(x + r - eps);
+      const minY = Math.floor(y + eps), maxY = Math.floor(y + player.height - eps);
+      const minZ = Math.floor(z - r + eps), maxZ = Math.floor(z + r - eps);
+      for (let by = minY; by <= maxY; by++) for (let bz = minZ; bz <= maxZ; bz++) for (let bx = minX; bx <= maxX; bx++) {
+        if (isSolid(getBlock(bx, by, bz))) return true;
+      }
+      return false;
+    }
+    function moveAxis(axis, amount) {
+      const steps = Math.max(1, Math.ceil(Math.abs(amount) / .16)), step = amount / steps;
+      for (let i = 0; i < steps; i++) {
+        const previous = player[axis]; player[axis] += step;
+        if (collidesAt(player.x, player.y, player.z)) {
+          player[axis] = previous;
+          if (axis === "y") {
+            if (step < 0) state.grounded = true;
+            player.vy = 0;
+          }
+          return;
+        }
+      }
+    }
+    function updatePlayer(dt) {
+      const forwardInput = (state.keys.has("KeyW") ? 1 : 0) - (state.keys.has("KeyS") ? 1 : 0);
+      const rightInput = (state.keys.has("KeyD") ? 1 : 0) - (state.keys.has("KeyA") ? 1 : 0);
+      const length = Math.hypot(forwardInput, rightInput) || 1;
+      const sprint = state.keys.has("ShiftLeft") || state.keys.has("ShiftRight");
+      const speed = state.fly ? (sprint ? 16 : 9) : (sprint ? 7.6 : player.speed);
+      const fx = -Math.sin(state.yaw), fz = -Math.cos(state.yaw), rx = Math.cos(state.yaw), rz = -Math.sin(state.yaw);
+      const desiredX = (fx * forwardInput + rx * rightInput) / length * speed;
+      const desiredZ = (fz * forwardInput + rz * rightInput) / length * speed;
+      const responsiveness = 1 - Math.exp(-(state.grounded || state.fly ? 14 : 5) * dt);
+      player.vx = lerp(player.vx || 0, desiredX, responsiveness); player.vz = lerp(player.vz || 0, desiredZ, responsiveness);
+      const wasGrounded = state.grounded;
+      state.grounded = false;
+      if (state.fly) {
+        const vertical = (state.keys.has("Space") ? 1 : 0) - (state.keys.has("ControlLeft") || state.keys.has("KeyC") ? 1 : 0);
+        player.vy = lerp(player.vy || 0, vertical * speed, responsiveness);
+      } else {
+        player.vy -= 24 * dt;
+        if (state.keys.has("Space") && wasGrounded) { player.vy = 8.4; state.grounded = false; sound("jump"); }
+      }
+      moveAxis("x", player.vx * dt); moveAxis("z", player.vz * dt); moveAxis("y", (player.vy || 0) * dt);
+      if (!state.fly && collidesAt(player.x, player.y - .04, player.z)) state.grounded = true;
+      if (player.y < -12) resetPlayer("坠入了虚空，晨星将你带回神殿");
+      const horizontalSpeed = Math.hypot(player.vx, player.vz);
+      if (state.grounded && horizontalSpeed > .4) walkTime += dt * horizontalSpeed * 1.7;
+      const bob = state.grounded ? Math.sin(walkTime * 2) * .035 * Math.min(1, horizontalSpeed / 4) : 0;
+      camera.position.set(player.x, player.y + player.height + bob, player.z);
+      camera.rotation.set(state.pitch, state.yaw, 0, "YXZ");
+    }
+    function resetPlayer(message) {
+      player.x = SPAWN_HOME.x; player.y = SPAWN_HOME.y; player.z = SPAWN_HOME.z; player.vx = player.vz = player.vy = 0;
+      state.yaw = 0; state.pitch = 0; state.fly = false;
+      if (message) toast(message, 2600);
+    }
+    function toggleFly() {
+      state.fly = !state.fly; player.vy = 0;
+      ui.mode.textContent = state.fly ? "创造飞行" : "步行";
+      toast(state.fly ? "苍穹之翼 · 创造飞行已开启" : "已回到步行模式");
+    }
+
+    function raycastVoxel(origin, direction, maxDistance = REACH) {
+      let x = Math.floor(origin.x), y = Math.floor(origin.y), z = Math.floor(origin.z);
+      const sx = direction.x > 0 ? 1 : -1, sy = direction.y > 0 ? 1 : -1, sz = direction.z > 0 ? 1 : -1;
+      const dx = Math.abs(1 / (direction.x || 1e-12)), dy = Math.abs(1 / (direction.y || 1e-12)), dz = Math.abs(1 / (direction.z || 1e-12));
+      let tx = direction.x === 0 ? Infinity : ((sx > 0 ? x + 1 - origin.x : origin.x - x) * dx);
+      let ty = direction.y === 0 ? Infinity : ((sy > 0 ? y + 1 - origin.y : origin.y - y) * dy);
+      let tz = direction.z === 0 ? Infinity : ((sz > 0 ? z + 1 - origin.z : origin.z - z) * dz);
+      let distance = 0, normal = [0, 0, 0];
+      for (let i = 0; i < 128 && distance <= maxDistance; i++) {
+        const id = getBlock(x, y, z);
+        if (isTargetable(id)) return { x, y, z, id, normal, distance };
+        if (tx < ty && tx < tz) { x += sx; distance = tx; tx += dx; normal = [-sx, 0, 0]; }
+        else if (ty < tz) { y += sy; distance = ty; ty += dy; normal = [0, -sy, 0]; }
+        else { z += sz; distance = tz; tz += dz; normal = [0, 0, -sz]; }
+      }
+      return null;
+    }
+    function getTarget() {
+      camera.getWorldDirection(raycasterDirection);
+      return raycastVoxel(camera.position, raycasterDirection);
+    }
+    function updateTarget() {
+      const hit = getTarget();
+      highlight.visible = !!hit;
+      if (hit) {
+        highlight.position.set(hit.x + .5, hit.y + .5, hit.z + .5);
+        ui.target.textContent = BLOCKS[hit.id].name; ui.target.style.opacity = ".82";
+      } else ui.target.style.opacity = "0";
+      let prompt = "";
+      if (Math.hypot(player.x - .5, player.y + .8 - 36, player.z + 4.5) < 5.7) prompt = "与苍穹传送门共鸣 · 前往晨星空岛";
+      else if (Math.hypot(player.x - SKY_HOME.x, player.y - SKY_HOME.y, player.z - SKY_HOME.z) < 5.2) prompt = "与空岛圣坛共鸣 · 返回晨星神殿";
+      ui.prompt.classList.toggle("show", !!prompt);
+      if (prompt) ui.prompt.querySelector("span").textContent = prompt;
+      return hit;
+    }
+    function spawnParticles(x, y, z, id, count = 12) {
+      const color = BLOCKS[id].color;
+      if (!particleMaterials.has(id)) particleMaterials.set(id, new THREE.MeshLambertMaterial({ color }));
+      for (let i = 0; i < count; i++) {
+        const mesh = new THREE.Mesh(particleGeometry, particleMaterials.get(id));
+        mesh.position.set(x + .2 + Math.random() * .6, y + .2 + Math.random() * .6, z + .2 + Math.random() * .6);
+        const scale = .07 + Math.random() * .1; mesh.scale.setScalar(scale); mesh.rotation.set(Math.random() * 3, Math.random() * 3, Math.random() * 3);
+        scene.add(mesh); particles.push({ mesh, vx: (Math.random() - .5) * 3.5, vy: 1.5 + Math.random() * 3, vz: (Math.random() - .5) * 3.5, life: .45 + Math.random() * .35 });
+      }
+    }
+    function updateParticles(dt) {
+      for (let i = particles.length - 1; i >= 0; i--) {
+        const p = particles[i]; p.life -= dt; p.vy -= 10 * dt;
+        p.mesh.position.x += p.vx * dt; p.mesh.position.y += p.vy * dt; p.mesh.position.z += p.vz * dt;
+        p.mesh.rotation.x += dt * 5; p.mesh.rotation.y += dt * 4; p.mesh.scale.multiplyScalar(1 - dt * .8);
+        if (p.life <= 0) { scene.remove(p.mesh); particles.splice(i, 1); }
+      }
+    }
+    function breakBlock(hit) {
+      if (!hit) return;
+      const id = getBlock(hit.x, hit.y, hit.z);
+      if (!isTargetable(id) || !setBlock(hit.x, hit.y, hit.z, AIR)) return;
+      state.lastBroken = { x: hit.x, y: hit.y, z: hit.z, id };
+      spawnParticles(hit.x, hit.y, hit.z, id); sound("break");
+    }
+    function blockIntersectsPlayer(x, y, z) {
+      const r = player.radius;
+      return x + 1 > player.x - r && x < player.x + r && y + 1 > player.y && y < player.y + player.height && z + 1 > player.z - r && z < player.z + r;
+    }
+    function placeBlock(hit) {
+      if (!hit) return;
+      const x = hit.x + hit.normal[0], y = hit.y + hit.normal[1], z = hit.z + hit.normal[2];
+      if (y < 0 || y >= WORLD_H) return;
+      const existing = getBlock(x, y, z);
+      if (existing !== AIR && existing !== WATER) return;
+      if (blockIntersectsPlayer(x, y, z)) { toast("这里会被你占住，换个位置吧"); return; }
+      const id = HOTBAR[state.selected];
+      if (setBlock(x, y, z, id)) { state.lastPlaced = { x, y, z, id }; spawnParticles(x, y, z, id, 5); sound("place"); }
+    }
+    function interactPortal() {
+      if (state.portalCooldown > 0) return;
+      const atSpawnPortal = Math.hypot(player.x - .5, player.y + .8 - 36, player.z + 4.5) < 5.7;
+      const atSkyPortal = Math.hypot(player.x - SKY_HOME.x, player.y - SKY_HOME.y, player.z - SKY_HOME.z) < 5.2;
+      if (!atSpawnPortal && !atSkyPortal) return;
+      sound("portal"); state.portalCooldown = 2;
+      if (atSpawnPortal) {
+        player.x = SKY_HOME.x; player.y = SKY_HOME.y; player.z = SKY_HOME.z; state.yaw = 1.43; state.pitch = -.08;
+        toast("苍穹之门已回应 · 你抵达了晨星空岛", 3000);
+      } else {
+        player.x = SPAWN_HOME.x; player.y = SPAWN_HOME.y; player.z = SPAWN_HOME.z; state.yaw = 0; state.pitch = 0;
+        toast("星光逆流 · 你返回了晨星神殿", 3000);
+      }
+      player.vx = player.vz = player.vy = 0; updateChunkStream(true);
+    }
+
+    function initPlayerObjects() {
+      highlight = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(1.006, 1.006, 1.006)), new THREE.LineBasicMaterial({ color: 0xf4fdff, transparent: true, opacity: .88 }));
+      highlight.visible = false; highlight.renderOrder = 5; scene.add(highlight);
+      particleGeometry = new THREE.BoxGeometry(1, 1, 1);
+      heldBlock = new THREE.Mesh(new THREE.BoxGeometry(.3, .3, .3), new THREE.MeshLambertMaterial({ color: BLOCKS[HOTBAR[0]].color }));
+      heldBlock.position.set(.46, -.36, -.72); heldBlock.rotation.set(.25, -.6, .1); camera.add(heldBlock); scene.add(camera);
+    }
+    function updateHeldBlock(dt) {
+      if (!heldBlock) return;
+      heldBlock.material.color.set(BLOCKS[HOTBAR[state.selected]].color);
+      const speed = Math.hypot(player.vx || 0, player.vz || 0);
+      heldBlock.position.y = -.36 + Math.sin(walkTime * 2) * .012 * Math.min(1, speed / 4);
+      heldBlock.rotation.y += dt * .25;
+    }
+
+    function setPlaying(value) {
+      state.playing = value;
+      document.body.classList.toggle("playing", value);
+      if (!value) {
+        state.keys.clear(); state.mouse.left = state.mouse.right = false; state.drag.active = false;
+        saveWorld();
+      }
+    }
+    function enableFallback() {
+      state.pointerFallback = true;
+      if (!state.playing) setPlaying(true);
+      state.startedAt = performance.now();
+      toast("鼠标锁定不可用 · 按住左键拖动环视，单击破坏，右键放置", 4200);
+    }
+    function requestEnter() {
+      if (!state.ready) return;
+      canvas.focus(); setPlaying(true); state.startedAt = performance.now();
+      state.ignoreMouseUntil = performance.now() + 500; state.skipMouseMoves = 5;
+      if (!canvas.requestPointerLock) { enableFallback(); return; }
+      try {
+        const result = canvas.requestPointerLock();
+        if (result && typeof result.catch === "function") result.catch(enableFallback);
+        setTimeout(() => { if (!state.pointerFallback && document.pointerLockElement !== canvas) enableFallback(); }, 350);
+      } catch (_) { enableFallback(); }
+    }
+    function initControls() {
+      $("enter").addEventListener("click", requestEnter);
+      canvas.addEventListener("click", () => { if (!state.playing) requestEnter(); });
+      document.addEventListener("pointerlockchange", () => {
+        if (document.pointerLockElement === canvas) {
+          state.pointerFallback = false; state.ignoreMouseUntil = performance.now() + 180; state.skipMouseMoves = 3; setPlaying(true);
+          toast("欢迎来到 AETHERIA · 按 Esc 可释放鼠标", 2600);
+        } else if (!state.pointerFallback) setPlaying(false);
+      });
+      document.addEventListener("pointerlockerror", enableFallback);
+      document.addEventListener("mousemove", (event) => {
+        if (!state.playing || performance.now() < state.ignoreMouseUntil) return;
+        if (state.skipMouseMoves > 0) { state.skipMouseMoves--; return; }
+        const locked = document.pointerLockElement === canvas;
+        if (!locked && !state.drag.active) return;
+        if (!locked) {
+          if (Math.hypot(event.clientX - state.drag.x, event.clientY - state.drag.y) > 3) state.drag.moved = true;
+        }
+        state.yaw -= event.movementX * .00225;
+        state.pitch = clamp(state.pitch - event.movementY * .00225, -Math.PI / 2 + .02, Math.PI / 2 - .02);
+      });
+      document.addEventListener("keydown", (event) => {
+        if (!state.playing) return;
+        if (event.code === "Escape" && state.pointerFallback) { setPlaying(false); state.pointerFallback = false; return; }
+        if (["Space", "ControlLeft", "ControlRight", "KeyW", "KeyA", "KeyS", "KeyD"].includes(event.code)) event.preventDefault();
+        state.keys.add(event.code);
+        if (event.repeat) return;
+        if (/^Digit[1-8]$/.test(event.code)) selectSlot(Number(event.code.slice(-1)) - 1);
+        if (event.code === "KeyF") toggleFly();
+        if (event.code === "KeyE") interactPortal();
+      });
+      document.addEventListener("keyup", (event) => state.keys.delete(event.code));
+      document.addEventListener("mousedown", (event) => {
+        if (!state.playing) return;
+        if (event.button === 0) {
+          if (state.pointerFallback) {
+            state.drag.active = true; state.drag.moved = false; state.drag.x = event.clientX; state.drag.y = event.clientY;
+          } else { state.mouse.left = true; breakBlock(getTarget()); state.actionCooldown = .19; }
+        }
+        if (event.button === 2) { state.mouse.right = true; placeBlock(getTarget()); state.actionCooldown = .19; }
+      });
+      document.addEventListener("mouseup", (event) => {
+        if (event.button === 0) {
+          if (state.pointerFallback && state.drag.active && !state.drag.moved) breakBlock(getTarget());
+          state.drag.active = false; state.mouse.left = false;
+        }
+        if (event.button === 2) state.mouse.right = false;
+      });
+      document.addEventListener("contextmenu", (event) => event.preventDefault());
+      document.addEventListener("wheel", (event) => { if (state.playing) { event.preventDefault(); selectSlot(state.selected + (event.deltaY > 0 ? 1 : -1)); } }, { passive: false });
+      window.addEventListener("blur", () => { state.keys.clear(); state.mouse.left = state.mouse.right = false; state.drag.active = false; });
+      window.addEventListener("beforeunload", saveWorld);
+    }
+    function updateActions(dt) {
+      state.actionCooldown -= dt; state.portalCooldown = Math.max(0, state.portalCooldown - dt);
+      if (state.actionCooldown > 0 || (!state.mouse.left && !state.mouse.right)) return;
+      const hit = getTarget();
+      if (state.mouse.left) breakBlock(hit); else placeBlock(hit);
+      state.actionCooldown = .18;
+    }
+    async function importThree() {
+      const sources = [
+        "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+        "https://unpkg.com/three@0.160.0/build/three.module.js"
+      ];
+      let lastError;
+      for (const source of sources) {
+        try { return await import(source); } catch (error) { lastError = error; }
+      }
+      throw lastError;
+    }
+
+    function initThree() {
+      renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.75) * state.renderScale);
+      renderer.setSize(window.innerWidth, window.innerHeight, false);
+      renderer.outputColorSpace = THREE.SRGBColorSpace;
+      renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.08;
+      scene = new THREE.Scene(); scene.fog = new THREE.Fog(0xb9d4d5, 52, 118);
+      camera = new THREE.PerspectiveCamera(72, window.innerWidth / window.innerHeight, .06, 520);
+      camera.rotation.order = "YXZ"; scene.add(camera);
+      raycasterDirection = new THREE.Vector3();
+
+      atlasTexture = new THREE.CanvasTexture(atlasCanvas);
+      atlasTexture.colorSpace = THREE.SRGBColorSpace; atlasTexture.magFilter = THREE.NearestFilter; atlasTexture.minFilter = THREE.NearestFilter;
+      atlasTexture.generateMipmaps = false; atlasTexture.needsUpdate = true;
+      opaqueMaterial = new THREE.MeshLambertMaterial({ map: atlasTexture, vertexColors: true, alphaTest: .32 });
+      waterMaterial = new THREE.MeshPhongMaterial({ map: atlasTexture, vertexColors: true, transparent: true, opacity: .7, depthWrite: false, shininess: 95, specular: 0x9fefff });
+      glowMaterial = new THREE.MeshLambertMaterial({ map: atlasTexture, vertexColors: true, emissive: 0x28a9b8, emissiveIntensity: .62 });
+
+      scene.add(new THREE.HemisphereLight(0xd5f2ff, 0x5a4938, 1.65));
+      scene.add(new THREE.AmbientLight(0x31465c, .28));
+      sunLight = new THREE.DirectionalLight(0xffdfb1, 2.25); sunLight.position.set(-55, 95, 38); scene.add(sunLight);
+      const treeLight = new THREE.PointLight(0x69f5d2, 5, 28, 2); treeLight.position.set(38, terrainHeight(38, -30) + 12, -30); scene.add(treeLight);
+      const gateLight = new THREE.PointLight(0x9b7dff, 4, 22, 2); gateLight.position.set(-38, terrainHeight(-38, -28) + 8, -27); scene.add(gateLight);
+
+      skyDome = createSky(); createClouds(); createPortal(); initPlayerObjects();
+      camera.position.set(player.x, player.y + player.height, player.z); camera.rotation.set(state.pitch, state.yaw, 0, "YXZ");
+      window.addEventListener("resize", () => {
+        camera.aspect = window.innerWidth / window.innerHeight; camera.updateProjectionMatrix();
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.75) * state.renderScale); renderer.setSize(window.innerWidth, window.innerHeight, false);
+      });
+    }
+
+    function updateHUD() {
+      ui.fps.textContent = Math.round(state.fps);
+      ui.chunks.textContent = state.chunks.size;
+      ui.coords.textContent = `${player.x.toFixed(1)} / ${player.y.toFixed(1)} / ${player.z.toFixed(1)}`;
+      ui.mode.textContent = state.fly ? "创造飞行" : "步行";
+      const treeDist = Math.hypot(player.x - 38, player.z + 30), gateDist = Math.hypot(player.x + 38, player.z + 28);
+      ui.biome.textContent = player.y > 50 ? "晨星空岛" : treeDist < 24 ? "世界树冠" : gateDist < 22 ? "龙门遗迹" : Math.hypot(player.x, player.z) < 32 ? "晨星圣域" : player.y > SEA + 12 ? "苍穹山地" : "星河流域";
+    }
+
+    let lastFrame = performance.now(), fpsTime = 0, fpsFrames = 0, hudTime = 0, qualityTime = 0;
+    function animate(now) {
+      requestAnimationFrame(animate);
+      const rawDt = Math.max(.001, (now - lastFrame) / 1000), dt = Math.min(.05, rawDt); lastFrame = now;
+      state.frame++; fpsTime += rawDt; fpsFrames++; hudTime += rawDt; qualityTime += rawDt;
+      if (fpsTime >= .5) { state.fps = fpsFrames / fpsTime; fpsTime = 0; fpsFrames = 0; }
+      if (qualityTime > 2.5 && state.frame > 30) {
+        qualityTime = 0;
+        const oldScale = state.renderScale;
+        if (state.fps < 27 && state.renderScale > .55) state.renderScale = Math.max(.55, state.renderScale - .15);
+        else if (state.fps > 56 && state.renderScale < 1) state.renderScale = Math.min(1, state.renderScale + .05);
+        if (oldScale !== state.renderScale) {
+          renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.75) * state.renderScale);
+          renderer.setSize(window.innerWidth, window.innerHeight, false);
+        }
+      }
+      if (state.playing) { updatePlayer(dt); updateActions(dt); updateTarget(); }
+      updateChunkStream(); processChunkQueue(2); updateParticles(dt); updateHeldBlock(dt);
+      if (portalMesh) portalMesh.material.uniforms.uTime.value = now * .001;
+      if (portalParticles) { portalParticles.rotation.z += dt * .22; portalParticles.position.y = portalMesh.position.y + Math.sin(now * .0013) * .12; }
+      if (portalLight) portalLight.intensity = 7 + Math.sin(now * .003) * 1.8;
+      if (skyDome) skyDome.position.copy(camera.position);
+      if (clouds) { clouds.position.x = player.x; clouds.position.z = player.z; clouds.position.y = Math.sin(now * .00008) * 1.2; }
+      renderer.render(scene, camera);
+      if (hudTime > .2) { updateHUD(); hudTime = 0; }
+    }
+
+    async function boot() {
+      try {
+        setLoading(.04, "连接苍穹引擎");
+        THREE = await importThree();
+        setLoading(.12, "绘制像素材质与光芒"); initThree(); initControls();
+        setLoading(.2, "读取旅者留下的痕迹"); loadWorld();
+        const pcx = Math.floor(player.x / CS), pcz = Math.floor(player.z / CS), jobs = [];
+        for (let dz = -2; dz <= 2; dz++) for (let dx = -2; dx <= 2; dx++) if (dx * dx + dz * dz <= 7) jobs.push({ cx: pcx + dx, cz: pcz + dz, d: dx * dx + dz * dz });
+        jobs.sort((a, b) => a.d - b.d);
+        for (let i = 0; i < jobs.length; i++) {
+          createChunk(jobs[i].cx, jobs[i].cz);
+          setLoading(.2 + (i + 1) / jobs.length * .76, i < 3 ? "唤醒晨星神殿" : i < jobs.length - 3 ? "铺设无尽地形与遗迹" : "点亮苍穹传送门");
+          await new Promise(requestAnimationFrame);
+        }
+        updateChunkStream(true); renderer.render(scene, camera); updateHUD();
+        state.ready = true; setLoading(1, "世界已就绪");
+        ui.enter.disabled = false; ui.enter.textContent = "进入苍穹遗迹";
+        window.__AETHERIA__ = {
+          version: "1.0.0", scene, camera, renderer, chunks: state.chunks,
+          getState: () => ({ ready: state.ready, playing: state.playing, pointerFallback: state.pointerFallback, fly: state.fly, selected: HOTBAR[state.selected], yaw: state.yaw, pitch: state.pitch, keys: [...state.keys], player: { x: player.x, y: player.y, z: player.z }, chunks: state.chunks.size, queued: state.buildQueue.length, target: getTarget(), fps: state.fps, renderScale: state.renderScale, lastBuildMs: state.lastBuildMs, lastBroken: state.lastBroken, lastPlaced: state.lastPlaced }),
+          getBlock, setBlock, breakTarget: () => breakBlock(getTarget()), placeTarget: () => placeBlock(getTarget()),
+          look: (yaw, pitch) => { state.yaw = yaw; state.pitch = clamp(pitch, -Math.PI / 2 + .02, Math.PI / 2 - .02); camera.rotation.set(state.pitch, state.yaw, 0, "YXZ"); },
+          step: (dt = 1 / 60) => { updatePlayer(dt); updateTarget(); },
+          colliding: () => collidesAt(player.x, player.y, player.z),
+          teleport: (x, y, z) => { player.x = x; player.y = y; player.z = z; player.vx = player.vz = player.vy = 0; updateChunkStream(true); },
+          pumpChunks: (count = 10) => { updateChunkStream(true); for (let i = 0; i < count; i++) processChunkQueue(1); return state.chunks.size; },
+          start: requestEnter
+        };
+        lastFrame = performance.now();
+        requestAnimationFrame(animate);
+      } catch (error) {
+        console.error(error);
+        $("fatal").style.display = "block";
+        $("fatal").textContent = `世界初始化失败：${error.message}。请确认浏览器支持 WebGL，并可访问 Three.js CDN。`;
+        ui.loadingLabel.textContent = "初始化失败"; ui.loadingPercent.textContent = "Error"; ui.enter.textContent = "无法进入世界";
+      }
+    }
+    boot();
+  </script>
+</body>
+</html>

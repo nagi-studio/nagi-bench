@@ -1,0 +1,180 @@
+import type { WeaponDefinition, WeaponId } from './types';
+
+export const WEAPONS: Record<WeaponId, WeaponDefinition> = {
+  ak47: {
+    id: 'ak47',
+    name: 'AK-47',
+    slot: 'primary',
+    damage: 36,
+    headMultiplier: 2,
+    rpm: 600,
+    magazine: 30,
+    reserve: 90,
+    reloadTime: 2.45,
+    spread: 0.009,
+    moveSpread: 0.026,
+    recoil: 0.031,
+    recoilRecovery: 8.5,
+    automatic: true,
+    range: 100,
+    cost: 2700,
+    color: 0x8b4b2d,
+    sound: 'ak',
+  },
+  m4a4: {
+    id: 'm4a4',
+    name: 'M4A4',
+    slot: 'primary',
+    damage: 28,
+    headMultiplier: 2,
+    rpm: 660,
+    magazine: 30,
+    reserve: 90,
+    reloadTime: 2.15,
+    spread: 0.006,
+    moveSpread: 0.018,
+    recoil: 0.016,
+    recoilRecovery: 11,
+    automatic: true,
+    range: 110,
+    cost: 3100,
+    color: 0x39434a,
+    sound: 'm4',
+  },
+  awp: {
+    id: 'awp',
+    name: 'AWP',
+    slot: 'primary',
+    damage: 115,
+    headMultiplier: 2,
+    rpm: 41,
+    magazine: 10,
+    reserve: 30,
+    reloadTime: 3.25,
+    spread: 0.0025,
+    moveSpread: 0.055,
+    recoil: 0.065,
+    recoilRecovery: 5,
+    automatic: false,
+    scoped: true,
+    range: 180,
+    cost: 4750,
+    color: 0x526443,
+    sound: 'awp',
+  },
+  glock: {
+    id: 'glock',
+    name: 'Glock-18',
+    slot: 'secondary',
+    damage: 22,
+    headMultiplier: 2,
+    rpm: 400,
+    magazine: 20,
+    reserve: 120,
+    reloadTime: 1.8,
+    spread: 0.011,
+    moveSpread: 0.02,
+    recoil: 0.014,
+    recoilRecovery: 12,
+    automatic: false,
+    range: 70,
+    cost: 200,
+    color: 0x34393b,
+    sound: 'pistol',
+  },
+  usp: {
+    id: 'usp',
+    name: 'USP-S',
+    slot: 'secondary',
+    damage: 24,
+    headMultiplier: 2,
+    rpm: 360,
+    magazine: 12,
+    reserve: 72,
+    reloadTime: 1.75,
+    spread: 0.008,
+    moveSpread: 0.017,
+    recoil: 0.012,
+    recoilRecovery: 13,
+    automatic: false,
+    range: 75,
+    cost: 200,
+    color: 0x252b2c,
+    sound: 'pistol',
+  },
+  deagle: {
+    id: 'deagle',
+    name: 'Desert Eagle',
+    slot: 'secondary',
+    damage: 55,
+    headMultiplier: 2,
+    rpm: 220,
+    magazine: 7,
+    reserve: 35,
+    reloadTime: 2.25,
+    spread: 0.013,
+    moveSpread: 0.032,
+    recoil: 0.038,
+    recoilRecovery: 8,
+    automatic: false,
+    range: 95,
+    cost: 700,
+    color: 0xa8adb0,
+    sound: 'heavyPistol',
+  },
+  knife: {
+    id: 'knife',
+    name: 'Combat Knife',
+    slot: 'melee',
+    damage: 55,
+    headMultiplier: 2,
+    rpm: 150,
+    magazine: 1,
+    reserve: 0,
+    reloadTime: 0,
+    spread: 0,
+    moveSpread: 0,
+    recoil: 0.018,
+    recoilRecovery: 14,
+    automatic: false,
+    range: 2.25,
+    cost: 0,
+    color: 0xb8c0c4,
+    sound: 'knife',
+  },
+};
+
+export const HIT_ZONE_MULTIPLIERS = {
+  head: 2,
+  chest: 1,
+  abdomen: 0.85,
+  arms: 0.75,
+  legs: 0.65,
+} as const;
+
+export const SLOT_ORDER = ['primary', 'secondary', 'melee'] as const;
+
+export function getWeapon(id: WeaponId): WeaponDefinition {
+  return WEAPONS[id];
+}
+
+export function createAmmoState(): Record<WeaponId, { mag: number; reserve: number }> {
+  return Object.fromEntries(
+    Object.values(WEAPONS).map((weapon) => [
+      weapon.id,
+      { mag: weapon.magazine, reserve: weapon.reserve },
+    ]),
+  ) as Record<WeaponId, { mag: number; reserve: number }>;
+}
+
+export function defaultLoadout(team: 'CT' | 'T'): {
+  primary: WeaponId | null;
+  secondary: WeaponId;
+  melee: WeaponId;
+} {
+  return {
+    primary: null,
+    secondary: team === 'CT' ? 'usp' : 'glock',
+    melee: 'knife',
+  };
+}
