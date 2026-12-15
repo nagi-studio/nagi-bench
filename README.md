@@ -149,6 +149,7 @@ NAGI STUDIO 的 LLM 测评案例集：把「模型 × Harness × 思考配额」
 | GPT-5.4<br><sub>OpenAI</sub> | 06 | Cursor · xhigh<br>Codex CLI · xhigh |
 | GPT-5.3 Codex<br><sub>OpenAI</sub> | 02 | Cursor · xhigh |
 | GPT-5.2<br><sub>OpenAI</sub> | 02 | Cursor · xhigh |
+| DeepSeek V4.1 Flash 1214<br><sub>DeepSeek</sub> | 14 | DeepSeek Harness · High / Max |
 | DeepSeek V4.1 Flash 1017<br><sub>DeepSeek</sub> | 24 | DeepSeek Harness · High / Low / Max<br>WorkBuddy · High |
 | DeepSeek V4.1 Flash<br><sub>DeepSeek</sub> | 08 | DeepSeek Harness · High<br>WorkBuddy · High |
 | DeepSeek V4 Pro 0831<br><sub>DeepSeek</sub> | 01 | DeepSeek Harness · Minimal |
