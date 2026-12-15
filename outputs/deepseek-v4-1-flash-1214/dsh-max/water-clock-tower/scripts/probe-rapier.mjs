@@ -1,0 +1,11 @@
+import RAPIER from '@dimforge/rapier3d-compat';
+await RAPIER.init();
+console.log('rapier version', RAPIER.version());
+const world = new RAPIER.World({x:0,y:-9.81,z:0});
+const rb = world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(0,3,0).setAngularDamping(0.1));
+const col = world.createCollider(RAPIER.ColliderDesc.cuboid(0.1,1,0.1).setDensity(1), rb);
+world.step();
+const m = rb.effectiveWorldInvInertia();
+console.log('inv inertia', m, Object.keys(m));
+console.log('principal inertia', rb.principalInertia(), 'mass', rb.mass());
+console.log('MotorModel', RAPIER.MotorModel);
