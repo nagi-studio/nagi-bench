@@ -1,0 +1,58 @@
+export const PHYSICS = {
+  FIXED_DT: 1 / 60,
+  MAX_FRAME_DT: 0.05,
+  GRAVITY: 18.0,
+  JUMP_SPEED: 6.4,
+  PLAYER_RADIUS: 0.36,
+  STAND_HEIGHT: 1.75,
+  CROUCH_HEIGHT: 1.2,
+  STAND_EYE_HEIGHT: 1.54,
+  CROUCH_EYE_HEIGHT: 1.04,
+  MAX_STEP_HEIGHT: 0.48,
+  RUN_SPEED: 6.3,
+  WALK_SPEED: 3.4,
+  CROUCH_SPEED: 2.8,
+  GROUND_ACCEL: 58.0,
+  GROUND_FRICTION: 11.5,
+  AIR_ACCEL: 14.0,
+  DEFAULT_FOV: 75,
+};
+
+export const ROUND_CONFIG = {
+  FREEZE_TIME: 4.0,
+  ROUND_TIME: 115.0,
+  ROUND_END_TIME: 4.5,
+  C4_PLANT_TIME: 3.0,
+  C4_DEFUSE_TIME: 5.0,
+  C4_EXPLODE_TIME: 35.0,
+  C4_BLAST_RADIUS: 18.0,
+  C4_INTERACT_RADIUS: 2.4,
+  C4_PICKUP_RADIUS: 1.8,
+  BUY_WINDOW_TIME: 25.0,
+  MAX_ROUNDS: 12,
+  WIN_SCORE: 7,
+};
+
+export const ECONOMY = {
+  PISTOL_START_MONEY: 800,
+  WIN_REWARD: 3250,
+  LOSS_REWARD_BASE: 1900,
+  LOSS_REWARD_STEP: 500,
+  LOSS_REWARD_MAX: 3400,
+  PLANT_BONUS: 300,
+  DEFUSE_BONUS: 300,
+  MAX_MONEY: 16000,
+  KEVLAR_PRICE: 650,
+  KEVLAR_HELMET_PRICE: 1000,
+};
+
+export const HITBOX_MULTIPLIERS = {
+  head: 2.0,
+  stomach: 1.15,
+  chest: 1.0,
+  arm: 0.85,
+  leg: 0.72,
+} as const;
+
+export const CT_BOT_NAMES = ['Alpha', 'Bravo', 'Ghost', 'Viper', 'Hawk'];
+export const T_BOT_NAMES = ['Kobra', 'Vandal', 'Dune', 'Razor', 'Mirage'];

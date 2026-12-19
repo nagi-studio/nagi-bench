@@ -1,0 +1,3656 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>苍穹神域 · 方块幻想 | AETHERCRAFT</title>
+<style>
+  :root {
+    --bg-glass: rgba(12, 16, 28, 0.72);
+    --bg-glass-strong: rgba(10, 14, 24, 0.88);
+    --border-gold: rgba(236, 194, 102, 0.45);
+    --border-cyan: rgba(94, 234, 255, 0.35);
+    --gold: #f4cc6a;
+    --cyan: #67e8f9;
+    --text-main: #f3f5fa;
+    --text-muted: #a6b0c8;
+  }
+  * { box-sizing: border-box; user-select: none; -webkit-user-select: none; }
+  html, body {
+    margin: 0; padding: 0; width: 100%; height: 100%;
+    overflow: hidden; background: #070b14;
+    font-family: "PingFang SC", "Microsoft YaHei", "Segoe UI", system-ui, sans-serif;
+    color: var(--text-main);
+  }
+  #game-canvas {
+    display: block; width: 100vw; height: 100vh; cursor: crosshair;
+  }
+
+  /* Crosshair */
+  #crosshair {
+    position: fixed; top: 50%; left: 50%;
+    width: 22px; height: 22px;
+    transform: translate(-50%, -50%);
+    pointer-events: none; z-index: 10;
+    opacity: 0.9;
+  }
+  #crosshair::before, #crosshair::after {
+    content: ""; position: absolute; background: rgba(255,255,255,0.92);
+    box-shadow: 0 0 2px rgba(0,0,0,0.9), 0 0 4px rgba(0,0,0,0.7);
+  }
+  #crosshair::before { left: 10px; top: 2px; width: 2px; height: 18px; }
+  #crosshair::after  { top: 10px; left: 2px; width: 18px; height: 2px; }
+
+  /* Top-left HUD */
+  #hud-top {
+    position: fixed; top: 14px; left: 14px; z-index: 12;
+    pointer-events: none; display: flex; flex-direction: column; gap: 8px;
+    transition: opacity 0.25s ease;
+  }
+  .hud-pill {
+    background: var(--bg-glass);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    border: 1px solid rgba(255,255,255,0.14);
+    border-left: 3px solid var(--gold);
+    border-radius: 8px;
+    padding: 8px 13px;
+    font-size: 12.5px; line-height: 1.55;
+    box-shadow: 0 6px 24px rgba(0,0,0,0.35);
+    min-width: 235px;
+  }
+  .hud-zone {
+    font-size: 14px; font-weight: 700; color: var(--gold);
+    letter-spacing: 0.5px; display: flex; align-items: center; gap: 6px;
+  }
+  .hud-meta { color: var(--text-muted); font-variant-numeric: tabular-nums; }
+  .hud-badges { display: flex; gap: 6px; margin-top: 4px; flex-wrap: wrap; }
+  .badge {
+    font-size: 11px; padding: 2px 7px; border-radius: 999px;
+    background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.14);
+    color: #dbe6ff;
+  }
+  .badge.fly { border-color: var(--cyan); color: var(--cyan); background: rgba(103, 232, 249, 0.12); }
+
+  /* Top-right quick controls hint */
+  #hud-hint {
+    position: fixed; top: 14px; right: 14px; z-index: 12;
+    pointer-events: none;
+    background: var(--bg-glass);
+    backdrop-filter: blur(10px);
+    border: 1px solid rgba(255,255,255,0.12);
+    border-radius: 8px;
+    padding: 8px 12px;
+    font-size: 11.5px; line-height: 1.6;
+    color: var(--text-muted);
+    text-align: right;
+    transition: opacity 0.25s ease;
+  }
+  #hud-hint kbd {
+    display: inline-block; padding: 0 5px; border-radius: 4px;
+    background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.18);
+    color: var(--text-main); font-family: inherit; font-size: 10.5px;
+  }
+
+  /* Underwater / Portal overlay tint */
+  #underwater-tint {
+    position: fixed; inset: 0; pointer-events: none; z-index: 8;
+    background: radial-gradient(circle, rgba(20, 92, 168, 0.28) 0%, rgba(8, 44, 96, 0.56) 100%);
+    opacity: 0; transition: opacity 0.2s ease;
+  }
+
+  /* Bottom Hotbar */
+  #hotbar-wrap {
+    position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%);
+    z-index: 15; display: flex; flex-direction: column; align-items: center; gap: 8px;
+    pointer-events: none;
+  }
+  #block-toast {
+    background: rgba(10, 14, 24, 0.82);
+    border: 1px solid var(--border-gold);
+    padding: 4px 12px; border-radius: 999px;
+    font-size: 13px; font-weight: 600; color: var(--gold);
+    opacity: 0; transform: translateY(4px);
+    transition: opacity 0.25s ease, transform 0.25s ease;
+    text-shadow: 0 1px 4px rgba(0,0,0,0.8);
+  }
+  #block-toast.show { opacity: 1; transform: translateY(0); }
+
+  #hotbar {
+    display: flex; gap: 5px; padding: 6px;
+    background: rgba(10, 14, 24, 0.82);
+    backdrop-filter: blur(12px);
+    border: 1px solid rgba(255,255,255,0.18);
+    border-radius: 12px;
+    box-shadow: 0 10px 30px rgba(0,0,0,0.55);
+    pointer-events: auto;
+  }
+  .hotbar-slot {
+    position: relative; width: 48px; height: 48px;
+    border-radius: 8px;
+    background: rgba(255,255,255,0.06);
+    border: 2px solid rgba(255,255,255,0.1);
+    display: flex; align-items: center; justify-content: center;
+    cursor: pointer; transition: transform 0.12s ease, border-color 0.12s ease, background 0.12s ease;
+  }
+  .hotbar-slot:hover { background: rgba(255,255,255,0.12); }
+  .hotbar-slot.active {
+    border-color: var(--gold);
+    background: rgba(244, 204, 106, 0.16);
+    transform: translateY(-3px) scale(1.06);
+    box-shadow: 0 0 14px rgba(244, 204, 106, 0.35);
+  }
+  .hotbar-slot canvas { width: 36px; height: 36px; image-rendering: pixelated; }
+  .hotbar-num {
+    position: absolute; top: 2px; left: 4px;
+    font-size: 10px; font-weight: 700; color: rgba(255,255,255,0.65);
+    text-shadow: 0 1px 2px #000;
+  }
+
+  /* Pause / Title Overlay */
+  #menu-overlay {
+    position: fixed; inset: 0; z-index: 30;
+    display: flex; align-items: center; justify-content: center;
+    background: radial-gradient(circle at center, rgba(10, 15, 30, 0.45) 0%, rgba(5, 8, 18, 0.78) 100%);
+    backdrop-filter: blur(5px);
+    transition: opacity 0.25s ease;
+  }
+  #menu-overlay.hidden { opacity: 0; pointer-events: none; }
+
+  .menu-card {
+    width: min(760px, 94vw);
+    max-height: 90vh; overflow-y: auto;
+    background: var(--bg-glass-strong);
+    border: 1px solid var(--border-gold);
+    border-radius: 16px;
+    padding: 26px 30px;
+    box-shadow: 0 24px 70px rgba(0,0,0,0.72), inset 0 0 40px rgba(244, 204, 106, 0.06);
+  }
+  .menu-header {
+    text-align: center; margin-bottom: 18px;
+  }
+  .menu-subtitle {
+    font-size: 11px; letter-spacing: 3px; text-transform: uppercase;
+    color: var(--cyan); margin-bottom: 6px;
+  }
+  .menu-title {
+    margin: 0; font-size: 30px; font-weight: 800;
+    background: linear-gradient(135deg, #fff6d6 0%, #f4cc6a 50%, #7ceeff 100%);
+    -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+    letter-spacing: 1px;
+  }
+  .menu-desc {
+    margin: 8px auto 0; max-width: 560px;
+    font-size: 13px; color: var(--text-muted); line-height: 1.6;
+  }
+
+  .primary-btn {
+    display: block; width: 100%; padding: 13px 20px; margin: 16px 0 18px;
+    border: 1px solid rgba(255, 224, 138, 0.6);
+    border-radius: 10px;
+    background: linear-gradient(135deg, #d49b2d 0%, #f0c257 50%, #c88d22 100%);
+    color: #191205; font-size: 16px; font-weight: 800; letter-spacing: 0.8px;
+    cursor: pointer; transition: transform 0.14s ease, filter 0.14s ease;
+    box-shadow: 0 6px 24px rgba(240, 194, 87, 0.3);
+  }
+  .primary-btn:hover { transform: translateY(-1px); filter: brightness(1.08); }
+  .primary-btn:active { transform: translateY(1px); }
+
+  .menu-grid {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 16px;
+  }
+  @media (max-width: 680px) { .menu-grid { grid-template-columns: 1fr; } }
+
+  .panel-box {
+    background: rgba(255,255,255,0.04);
+    border: 1px solid rgba(255,255,255,0.1);
+    border-radius: 10px; padding: 13px 15px;
+  }
+  .panel-box h3 {
+    margin: 0 0 10px; font-size: 13px; font-weight: 700;
+    color: var(--gold); letter-spacing: 0.4px;
+    display: flex; align-items: center; justify-content: space-between;
+  }
+
+  .tp-grid {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 7px;
+  }
+  .tp-btn {
+    padding: 7px 9px; border-radius: 7px;
+    background: rgba(103, 232, 249, 0.08);
+    border: 1px solid rgba(103, 232, 249, 0.25);
+    color: #dff8ff; font-size: 12px; font-weight: 600;
+    cursor: pointer; text-align: left;
+    transition: background 0.14s ease, border-color 0.14s ease;
+  }
+  .tp-btn:hover {
+    background: rgba(103, 232, 249, 0.2);
+    border-color: var(--cyan);
+  }
+
+  .ctrl-row {
+    display: flex; align-items: center; justify-content: space-between;
+    font-size: 12.5px; color: var(--text-muted); margin-bottom: 9px; gap: 10px;
+  }
+  .ctrl-row:last-child { margin-bottom: 0; }
+  .ctrl-row input[type="range"] { width: 115px; accent-color: var(--gold); }
+  .pill-btn {
+    padding: 4px 10px; border-radius: 6px;
+    background: rgba(255,255,255,0.08);
+    border: 1px solid rgba(255,255,255,0.18);
+    color: var(--text-main); font-size: 12px; cursor: pointer;
+  }
+  .pill-btn:hover { border-color: var(--gold); color: var(--gold); }
+  .pill-btn.active {
+    background: rgba(244, 204, 106, 0.18);
+    border-color: var(--gold); color: var(--gold);
+  }
+
+  .keys-list {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 5px 12px;
+    font-size: 12px; color: var(--text-muted); margin-top: 12px;
+    padding-top: 10px; border-top: 1px solid rgba(255,255,255,0.08);
+  }
+  .keys-list span b { color: var(--text-main); }
+
+  /* Block Codex / Palette Modal (E) */
+  #codex-overlay {
+    position: fixed; inset: 0; z-index: 35;
+    display: flex; align-items: center; justify-content: center;
+    background: rgba(6, 10, 20, 0.72);
+    backdrop-filter: blur(6px);
+  }
+  #codex-overlay.hidden { display: none; }
+  .codex-card {
+    width: min(680px, 92vw); max-height: 82vh; overflow-y: auto;
+    background: var(--bg-glass-strong);
+    border: 1px solid var(--border-cyan);
+    border-radius: 14px; padding: 20px 22px;
+    box-shadow: 0 20px 60px rgba(0,0,0,0.75);
+  }
+  .codex-header {
+    display: flex; align-items: center; justify-content: space-between;
+    margin-bottom: 14px;
+  }
+  .codex-header h2 { margin: 0; font-size: 18px; color: var(--cyan); }
+  .codex-grid {
+    display: grid; grid-template-columns: repeat(auto-fill, minmax(112px, 1fr));
+    gap: 9px;
+  }
+  .codex-item {
+    display: flex; flex-direction: column; align-items: center; gap: 5px;
+    padding: 10px 6px; border-radius: 9px;
+    background: rgba(255,255,255,0.05);
+    border: 1px solid rgba(255,255,255,0.1);
+    cursor: pointer; transition: transform 0.12s ease, border-color 0.12s ease, background 0.12s ease;
+    text-align: center;
+  }
+  .codex-item:hover {
+    transform: translateY(-2px);
+    background: rgba(103, 232, 249, 0.12);
+    border-color: var(--cyan);
+  }
+  .codex-item canvas { width: 44px; height: 44px; image-rendering: pixelated; }
+  .codex-name { font-size: 12px; font-weight: 600; color: var(--text-main); }
+  .codex-sub  { font-size: 10px; color: var(--text-muted); }
+
+  #webgl-error {
+    position: fixed; inset: 0; z-index: 99; display: none;
+    align-items: center; justify-content: center;
+    background: #0a0e1a; color: #fff; text-align: center; padding: 30px;
+  }
+</style>
+</head>
+<body>
+<canvas id="game-canvas"></canvas>
+<div id="underwater-tint"></div>
+<div id="crosshair"></div>
+
+<div id="hud-top">
+  <div class="hud-pill">
+    <div class="hud-zone" id="hud-zone">✦ 星陨圣门 · Astral Gate</div>
+    <div class="hud-meta" id="hud-coords">XYZ: 0 / 33 / 48 &nbsp;|&nbsp; FPS: 60</div>
+    <div class="hud-meta" id="hud-time">昼夜: 圣昼 · 10:30 &nbsp;|&nbsp; 区块: 0</div>
+    <div class="hud-badges">
+      <span class="badge" id="badge-mode">步行模式 (F切换)</span>
+      <span class="badge" id="badge-sound">音效: 开 (M)</span>
+    </div>
+  </div>
+</div>
+
+<div id="hud-hint">
+  <div><kbd>WASD</kbd> 移动 &nbsp; <kbd>鼠标</kbd> 环视</div>
+  <div><kbd>左键</kbd> 破坏方块 &nbsp; <kbd>右键</kbd> 放置方块</div>
+  <div><kbd>Space</kbd> 跳跃/飞升 &nbsp; <kbd>Shift</kbd> 冲刺/下降</div>
+  <div><kbd>F</kbd> 飞行 &nbsp; <kbd>E</kbd> 全部方块图鉴 &nbsp; <kbd>T</kbd> 切换昼夜</div>
+  <div><kbd>1-9</kbd> / <kbd>滚轮</kbd> 切方块 &nbsp; <kbd>Esc</kbd> 传送/菜单 &nbsp; <kbd>H</kbd> 隐藏提示</div>
+</div>
+
+<div id="hotbar-wrap">
+  <div id="block-toast">圣洁白玉 · Sacred Marble</div>
+  <div id="hotbar"></div>
+</div>
+
+<div id="menu-overlay">
+  <div class="menu-card">
+    <div class="menu-header">
+      <div class="menu-subtitle">SINGLE-FILE HTML5 + WEBGL2 VOXEL ENGINE</div>
+      <h1 class="menu-title">苍穹神域 · 方块幻想</h1>
+      <p class="menu-desc">
+        基于多倍频 Perlin 噪声生成的无限 3D 多群系地形，内置神话级浮空圣殿、盘旋天梯、苍穹世界树、黑曜龙脊与地底水晶秘殿。支持自由破坏、建造与飞行探索。
+      </p>
+    </div>
+
+    <button id="btn-play" class="primary-btn">✦ 点击进入苍穹神域 (锁定视角)</button>
+
+    <div class="menu-grid">
+      <div class="panel-box">
+        <h3><span>✧ 神话奇观快速传送</span><span style="font-size:11px;color:var(--text-muted)">一键直达</span></h3>
+        <div class="tp-grid">
+          <button class="tp-btn" data-tp="gate">🏛️ 南天圣门起点</button>
+          <button class="tp-btn" data-tp="plaza">🌟 星陨广场祭坛</button>
+          <button class="tp-btn" data-tp="temple">⛩️ 浮空苍穹神殿</button>
+          <button class="tp-btn" data-tp="tree">🌸 苍穹世界古树</button>
+          <button class="tp-btn" data-tp="dragon">🐉 黑曜巨龙神脊</button>
+          <button class="tp-btn" data-tp="crypt">💎 地底水晶圣窟</button>
+        </div>
+      </div>
+
+      <div class="panel-box">
+        <h3><span>⚙ 世界与操控设置</span></h3>
+        <div class="ctrl-row">
+          <span>移动模式</span>
+          <div>
+            <button id="btn-mode-walk" class="pill-btn active">步行</button>
+            <button id="btn-mode-fly" class="pill-btn">飞行 (F)</button>
+          </div>
+        </div>
+        <div class="ctrl-row">
+          <span>昼夜时段</span>
+          <div>
+            <button class="pill-btn" data-time="0.24">黎明</button>
+            <button class="pill-btn active" data-time="0.46">圣昼</button>
+            <button class="pill-btn" data-time="0.72">暮光</button>
+            <button class="pill-btn" data-time="0.95">星夜</button>
+          </div>
+        </div>
+        <div class="ctrl-row">
+          <span>视距半径 (<span id="val-radius">6</span> 区块)</span>
+          <input id="rng-radius" type="range" min="4" max="8" step="1" value="6" />
+        </div>
+        <div class="ctrl-row">
+          <span>鼠标灵敏度 (<span id="val-sens">1.0</span>x)</span>
+          <input id="rng-sens" type="range" min="0.4" max="2.2" step="0.1" value="1.0" />
+        </div>
+        <div class="ctrl-row">
+          <span>时间流逝</span>
+          <button id="btn-time-cycle" class="pill-btn active">自动昼夜轮回</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="keys-list">
+      <span><b>W A S D</b>：前后左右移动</span>
+      <span><b>鼠标移动</b>：第一人称环视</span>
+      <span><b>左键</b>：破坏瞄准的方块</span>
+      <span><b>右键</b>：放置手中选定方块</span>
+      <span><b>Space</b>：跳跃 / 飞行上升</span>
+      <span><b>Shift</b>：冲刺 / 飞行下降</span>
+      <span><b>1-9 / 滚轮</b>：快捷栏切换方块</span>
+      <span><b>E</b>：打开全 23 种方块图鉴</span>
+      <span><b>F</b>：开关自由飞行模式</span>
+      <span><b>T / M / H</b>：切昼夜 / 静音 / 隐UI</span>
+    </div>
+  </div>
+</div>
+
+<div id="codex-overlay" class="hidden">
+  <div class="codex-card">
+    <div class="codex-header">
+      <h2>✦ 神域万象方块图鉴 (点击选入当前快捷栏)</h2>
+      <button id="btn-close-codex" class="pill-btn">关闭 (E / Esc)</button>
+    </div>
+    <div class="codex-grid" id="codex-grid"></div>
+  </div>
+</div>
+
+<div id="webgl-error">
+  <div>
+    <h2>无法初始化 WebGL2 渲染上下文</h2>
+    <p>请使用支持 WebGL2 的现代浏览器（Chrome / Edge / Firefox / Safari 15+）打开本页面。</p>
+  </div>
+</div>
+
+<script>
+"use strict";
+
+/* ============================================================================
+ * 1. WORLD CONSTANTS & BLOCK REGISTRY
+ * ========================================================================== */
+const CHUNK_W = 16;
+const CHUNK_H = 128;
+const SEA_LEVEL = 28;
+
+const BLOCK = {
+  AIR: 0,
+  GRASS: 1,
+  DIRT: 2,
+  STONE: 3,
+  COBBLESTONE: 4,
+  OAK_LOG: 5,
+  OAK_PLANKS: 6,
+  OAK_LEAVES: 7,
+  SAND: 8,
+  WATER: 9,
+  GLASS: 10,
+  BEDROCK: 11,
+  MARBLE: 12,
+  PILLAR: 13,
+  GOLD_BLOCK: 14,
+  OBSIDIAN: 15,
+  CRYSTAL: 16,
+  SUNSTONE: 17,
+  BLOSSOM_LEAVES: 18,
+  RUNE_STONE: 19,
+  AZURE_TILE: 20,
+  SNOW: 21,
+  MOSS_STONE: 22,
+  DARK_LOG: 23,
+};
+
+// Texture layer IDs in TEXTURE_2D_ARRAY
+const TEX = {
+  GRASS_TOP: 0,
+  GRASS_SIDE: 1,
+  DIRT: 2,
+  STONE: 3,
+  COBBLESTONE: 4,
+  OAK_LOG_SIDE: 5,
+  OAK_LOG_TOP: 6,
+  OAK_PLANKS: 7,
+  OAK_LEAVES: 8,
+  SAND: 9,
+  WATER: 10,
+  GLASS: 11,
+  BEDROCK: 12,
+  MARBLE: 13,
+  PILLAR_SIDE: 14,
+  PILLAR_TOP: 15,
+  GOLD_BLOCK: 16,
+  OBSIDIAN: 17,
+  CRYSTAL: 18,
+  SUNSTONE: 19,
+  BLOSSOM_LEAVES: 20,
+  RUNE_STONE: 21,
+  AZURE_TILE: 22,
+  SNOW: 23,
+  SNOW_SIDE: 24,
+  MOSS_STONE: 25,
+  DARK_LOG_SIDE: 26,
+  DARK_LOG_TOP: 27,
+};
+const NUM_TEXTURES = 28;
+
+// face order: 0:+Y(top), 1:-Y(bot), 2:-Z(N), 3:+Z(S), 4:+X(E), 5:-X(W)
+const BLOCK_META = {
+  [BLOCK.AIR]:            { name: "空气", en: "Air", solid: false, opaque: false, cutout: false, liquid: false, warm: 0, cyan: 0, tex: [0,0,0,0,0,0] },
+  [BLOCK.GRASS]:          { name: "草方块", en: "Grass Block", solid: true, opaque: true, cutout: false, liquid: false, warm: 0, cyan: 0, tex: [TEX.GRASS_TOP, TEX.DIRT, TEX.GRASS_SIDE, TEX.GRASS_SIDE, TEX.GRASS_SIDE, TEX.GRASS_SIDE], sound: "grass" },
+  [BLOCK.DIRT]:           { name: "泥土", en: "Dirt", solid: true, opaque: true, cutout: false, liquid: false, warm: 0, cyan: 0, tex: [TEX.DIRT, TEX.DIRT, TEX.DIRT, TEX.DIRT, TEX.DIRT, TEX.DIRT], sound: "grass" },
+  [BLOCK.STONE]:          { name: "石头", en: "Stone", solid: true, opaque: true, cutout: false, liquid: false, warm: 0, cyan: 0, tex: [TEX.STONE, TEX.STONE, TEX.STONE, TEX.STONE, TEX.STONE, TEX.STONE], sound: "stone" },
+  [BLOCK.COBBLESTONE]:    { name: "圆石", en: "Cobblestone", solid: true, opaque: true, cutout: false, liquid: false, warm: 0, cyan: 0, tex: [TEX.COBBLESTONE, TEX.COBBLESTONE, TEX.COBBLESTONE, TEX.COBBLESTONE, TEX.COBBLESTONE, TEX.COBBLESTONE], sound: "stone" },
+  [BLOCK.OAK_LOG]:        { name: "橡木原木", en: "Oak Log", solid: true, opaque: true, cutout: false, liquid: false, warm: 0, cyan: 0, tex: [TEX.OAK_LOG_TOP, TEX.OAK_LOG_TOP, TEX.OAK_LOG_SIDE, TEX.OAK_LOG_SIDE, TEX.OAK_LOG_SIDE, TEX.OAK_LOG_SIDE], sound: "wood" },
+  [BLOCK.OAK_PLANKS]:     { name: "橡木木板", en: "Oak Planks", solid: true, opaque: true, cutout: false, liquid: false, warm: 0, cyan: 0, tex: [TEX.OAK_PLANKS, TEX.OAK_PLANKS, TEX.OAK_PLANKS, TEX.OAK_PLANKS, TEX.OAK_PLANKS, TEX.OAK_PLANKS], sound: "wood" },
+  [BLOCK.OAK_LEAVES]:     { name: "橡树叶", en: "Oak Leaves", solid: true, opaque: false, cutout: true, liquid: false, warm: 0, cyan: 0, tex: [TEX.OAK_LEAVES, TEX.OAK_LEAVES, TEX.OAK_LEAVES, TEX.OAK_LEAVES, TEX.OAK_LEAVES, TEX.OAK_LEAVES], sound: "grass" },
+  [BLOCK.SAND]:           { name: "沙子", en: "Sand", solid: true, opaque: true, cutout: false, liquid: false, warm: 0, cyan: 0, tex: [TEX.SAND, TEX.SAND, TEX.SAND, TEX.SAND, TEX.SAND, TEX.SAND], sound: "sand" },
+  [BLOCK.WATER]:          { name: "圣湖碧水", en: "Water", solid: false, opaque: false, cutout: false, liquid: true, warm: 0, cyan: 0, tex: [TEX.WATER, TEX.WATER, TEX.WATER, TEX.WATER, TEX.WATER, TEX.WATER], sound: "water" },
+  [BLOCK.GLASS]:          { name: "晶透玻璃", en: "Glass", solid: true, opaque: false, cutout: true, liquid: false, warm: 0, cyan: 0, tex: [TEX.GLASS, TEX.GLASS, TEX.GLASS, TEX.GLASS, TEX.GLASS, TEX.GLASS], sound: "glass" },
+  [BLOCK.BEDROCK]:        { name: "基岩", en: "Bedrock", solid: true, opaque: true, cutout: false, liquid: false, warm: 0, cyan: 0, tex: [TEX.BEDROCK, TEX.BEDROCK, TEX.BEDROCK, TEX.BEDROCK, TEX.BEDROCK, TEX.BEDROCK], sound: "stone" },
+  [BLOCK.MARBLE]:         { name: "圣洁白玉", en: "Sacred Marble", solid: true, opaque: true, cutout: false, liquid: false, warm: 0, cyan: 0, tex: [TEX.MARBLE, TEX.MARBLE, TEX.MARBLE, TEX.MARBLE, TEX.MARBLE, TEX.MARBLE], sound: "stone" },
+  [BLOCK.PILLAR]:         { name: "神殿玉柱", en: "Runic Pillar", solid: true, opaque: true, cutout: false, liquid: false, warm: 0, cyan: 0, tex: [TEX.PILLAR_TOP, TEX.PILLAR_TOP, TEX.PILLAR_SIDE, TEX.PILLAR_SIDE, TEX.PILLAR_SIDE, TEX.PILLAR_SIDE], sound: "stone" },
+  [BLOCK.GOLD_BLOCK]:     { name: "星辰黄金", en: "Astral Gold", solid: true, opaque: true, cutout: false, liquid: false, warm: 3, cyan: 0, tex: [TEX.GOLD_BLOCK, TEX.GOLD_BLOCK, TEX.GOLD_BLOCK, TEX.GOLD_BLOCK, TEX.GOLD_BLOCK, TEX.GOLD_BLOCK], sound: "stone" },
+  [BLOCK.OBSIDIAN]:       { name: "龙渊黑曜石", en: "Obsidian", solid: true, opaque: true, cutout: false, liquid: false, warm: 0, cyan: 0, tex: [TEX.OBSIDIAN, TEX.OBSIDIAN, TEX.OBSIDIAN, TEX.OBSIDIAN, TEX.OBSIDIAN, TEX.OBSIDIAN], sound: "stone" },
+  [BLOCK.CRYSTAL]:        { name: "以太水晶", en: "Aether Crystal", solid: true, opaque: true, cutout: false, liquid: false, warm: 0, cyan: 14, tex: [TEX.CRYSTAL, TEX.CRYSTAL, TEX.CRYSTAL, TEX.CRYSTAL, TEX.CRYSTAL, TEX.CRYSTAL], sound: "crystal" },
+  [BLOCK.SUNSTONE]:       { name: "曜日神灯", en: "Sunstone Lantern", solid: true, opaque: true, cutout: false, liquid: false, warm: 15, cyan: 0, tex: [TEX.SUNSTONE, TEX.SUNSTONE, TEX.SUNSTONE, TEX.SUNSTONE, TEX.SUNSTONE, TEX.SUNSTONE], sound: "crystal" },
+  [BLOCK.BLOSSOM_LEAVES]: { name: "苍穹樱叶", en: "Celestial Blossom", solid: true, opaque: false, cutout: true, liquid: false, warm: 2, cyan: 3, tex: [TEX.BLOSSOM_LEAVES, TEX.BLOSSOM_LEAVES, TEX.BLOSSOM_LEAVES, TEX.BLOSSOM_LEAVES, TEX.BLOSSOM_LEAVES, TEX.BLOSSOM_LEAVES], sound: "grass" },
+  [BLOCK.RUNE_STONE]:     { name: "紫晶符文石", en: "Arcane Rune Stone", solid: true, opaque: true, cutout: false, liquid: false, warm: 0, cyan: 9, tex: [TEX.OBSIDIAN, TEX.OBSIDIAN, TEX.RUNE_STONE, TEX.RUNE_STONE, TEX.RUNE_STONE, TEX.RUNE_STONE], sound: "crystal" },
+  [BLOCK.AZURE_TILE]:     { name: "苍穹琉璃瓦", en: "Azure Roof Tile", solid: true, opaque: true, cutout: false, liquid: false, warm: 0, cyan: 0, tex: [TEX.AZURE_TILE, TEX.AZURE_TILE, TEX.AZURE_TILE, TEX.AZURE_TILE, TEX.AZURE_TILE, TEX.AZURE_TILE], sound: "stone" },
+  [BLOCK.SNOW]:           { name: "霜雪方块", en: "Frost Snow", solid: true, opaque: true, cutout: false, liquid: false, warm: 0, cyan: 0, tex: [TEX.SNOW, TEX.DIRT, TEX.SNOW_SIDE, TEX.SNOW_SIDE, TEX.SNOW_SIDE, TEX.SNOW_SIDE], sound: "sand" },
+  [BLOCK.MOSS_STONE]:     { name: "苍苔古石", en: "Mossy Ancient Stone", solid: true, opaque: true, cutout: false, liquid: false, warm: 0, cyan: 0, tex: [TEX.MOSS_STONE, TEX.MOSS_STONE, TEX.MOSS_STONE, TEX.MOSS_STONE, TEX.MOSS_STONE, TEX.MOSS_STONE], sound: "stone" },
+  [BLOCK.DARK_LOG]:       { name: "古神玄木", en: "Ancient Ebony Log", solid: true, opaque: true, cutout: false, liquid: false, warm: 0, cyan: 0, tex: [TEX.DARK_LOG_TOP, TEX.DARK_LOG_TOP, TEX.DARK_LOG_SIDE, TEX.DARK_LOG_SIDE, TEX.DARK_LOG_SIDE, TEX.DARK_LOG_SIDE], sound: "wood" },
+};
+
+const PLACEABLE_BLOCKS = [
+  BLOCK.GRASS, BLOCK.DIRT, BLOCK.STONE, BLOCK.COBBLESTONE,
+  BLOCK.OAK_LOG, BLOCK.OAK_PLANKS, BLOCK.OAK_LEAVES, BLOCK.SAND,
+  BLOCK.GLASS, BLOCK.MARBLE, BLOCK.PILLAR, BLOCK.GOLD_BLOCK,
+  BLOCK.OBSIDIAN, BLOCK.CRYSTAL, BLOCK.SUNSTONE, BLOCK.BLOSSOM_LEAVES,
+  BLOCK.RUNE_STONE, BLOCK.AZURE_TILE, BLOCK.SNOW, BLOCK.MOSS_STONE,
+  BLOCK.DARK_LOG, BLOCK.WATER, BLOCK.BEDROCK
+];
+
+const hotbar = [
+  BLOCK.GRASS,
+  BLOCK.DIRT,
+  BLOCK.STONE,
+  BLOCK.OAK_PLANKS,
+  BLOCK.MARBLE,
+  BLOCK.PILLAR,
+  BLOCK.GOLD_BLOCK,
+  BLOCK.CRYSTAL,
+  BLOCK.SUNSTONE,
+];
+let activeSlot = 0;
+
+/* Deterministic integer hashes */
+function hash2(x, z) {
+  let h = (Math.imul(x, 374761393) + Math.imul(z, 668265263)) | 0;
+  h = Math.imul(h ^ (h >>> 13), 1274126177);
+  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+}
+function hash3(x, y, z) {
+  let h = (Math.imul(x, 374761393) + Math.imul(y, 1442695041) + Math.imul(z, 668265263)) | 0;
+  h = Math.imul(h ^ (h >>> 13), 1274126177);
+  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+}
+function clamp(v, lo, hi) { return v < lo ? lo : v > hi ? hi : v; }
+function smoothstep(e0, e1, x) {
+  const t = clamp((x - e0) / (e1 - e0), 0, 1);
+  return t * t * (3 - 2 * t);
+}
+
+/* ============================================================================
+ * 2. PROCEDURAL 16x16 PIXEL-ART TEXTURE GENERATOR & ISOMETRIC ICON RENDERER
+ * ========================================================================== */
+const texDataStack = new Uint8Array(16 * 16 * 4 * NUM_TEXTURES);
+const tex2DImages = new Array(NUM_TEXTURES);
+
+function generateAllTextures() {
+  const hexToRgb = (hex) => {
+    const n = parseInt(hex.slice(1), 16);
+    return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+  };
+  const lerpRgb = (a, b, t) => [
+    Math.round(a[0] + (b[0] - a[0]) * t),
+    Math.round(a[1] + (b[1] - a[1]) * t),
+    Math.round(a[2] + (b[2] - a[2]) * t),
+  ];
+  const shade = (rgb, f) => [
+    clamp(Math.round(rgb[0] * f), 0, 255),
+    clamp(Math.round(rgb[1] * f), 0, 255),
+    clamp(Math.round(rgb[2] * f), 0, 255),
+  ];
+
+  function buildTex(layer, fn) {
+    const off = layer * 16 * 16 * 4;
+    const img = new Uint8ClampedArray(16 * 16 * 4);
+    for (let y = 0; y < 16; y++) {
+      for (let x = 0; x < 16; x++) {
+        const n = hash3(x + layer * 31, y + layer * 17, layer * 7);
+        const [r, g, b, a = 255] = fn(x, y, n);
+        const idx = (y * 16 + x) * 4;
+        texDataStack[off + idx]     = r;
+        texDataStack[off + idx + 1] = g;
+        texDataStack[off + idx + 2] = b;
+        texDataStack[off + idx + 3] = a;
+        img[idx] = r; img[idx + 1] = g; img[idx + 2] = b; img[idx + 3] = a;
+      }
+    }
+    tex2DImages[layer] = img;
+  }
+
+  // Palettes
+  const grassPal = ["#5a9b35", "#65ab3c", "#4d882c", "#72b847"].map(hexToRgb);
+  const dirtPal  = ["#866043", "#77543a", "#946b4c", "#66452e"].map(hexToRgb);
+  const pebble   = hexToRgb("#77726b");
+  const stonePal = ["#7d7d7d", "#878787", "#717171", "#929292"].map(hexToRgb);
+
+  buildTex(TEX.GRASS_TOP, (x, y, n) => {
+    const clump = hash2(x >> 1, y >> 1);
+    const c = grassPal[Math.floor((n * 0.65 + clump * 0.35) * 4) % 4];
+    return shade(c, 0.94 + n * 0.12);
+  });
+
+  buildTex(TEX.DIRT, (x, y, n) => {
+    if (n > 0.92) return shade(pebble, 0.95);
+    const clump = hash2(x >> 1, y >> 1);
+    return dirtPal[Math.floor((n * 0.7 + clump * 0.3) * 4) % 4];
+  });
+
+  buildTex(TEX.GRASS_SIDE, (x, y, n) => {
+    const fringe = 2 + Math.floor(hash2(x, 42) * 3.1); // 2..4 px grass overhang
+    if (y < fringe) {
+      const c = grassPal[Math.floor(n * 4) % 4];
+      return y === fringe - 1 ? shade(c, 0.85) : c;
+    }
+    if (y === fringe) return shade(dirtPal[3], 0.84); // shadow under overhang
+    if (n > 0.93) return pebble;
+    return dirtPal[Math.floor(n * 4) % 4];
+  });
+
+  buildTex(TEX.STONE, (x, y, n) => {
+    const streak = hash2(x >> 2, y);
+    const base = stonePal[Math.floor((streak * 0.6 + n * 0.4) * 4) % 4];
+    if ((y % 5 === 2 && streak < 0.25) || (y % 7 === 5 && streak > 0.78)) {
+      return shade(base, 0.82);
+    }
+    return base;
+  });
+
+  buildTex(TEX.COBBLESTONE, (x, y, n) => {
+    // Organic interlocking cobble stones via Voronoi cell distance
+    const seeds = [[2,2],[8,2],[13,3],[3,7],[9,8],[14,7],[2,13],[8,13],[13,12]];
+    let d1 = 99, d2 = 99, best = 0;
+    for (let i = 0; i < seeds.length; i++) {
+      let dx = Math.abs(x - seeds[i][0]); if (dx > 8) dx = 16 - dx;
+      let dy = Math.abs(y - seeds[i][1]); if (dy > 8) dy = 16 - dy;
+      const d = dx * dx + dy * dy * 1.15;
+      if (d < d1) { d2 = d1; d1 = d; best = i; }
+      else if (d < d2) { d2 = d; }
+    }
+    const edge = Math.sqrt(d2) - Math.sqrt(d1);
+    if (edge < 0.9) return hexToRgb("#4c4c4c");
+    const cellTint = 0.88 + hash2(best, 9) * 0.22;
+    const base = stonePal[best % 4];
+    return shade(base, cellTint + (n - 0.5) * 0.1);
+  });
+
+  buildTex(TEX.OAK_LOG_SIDE, (x, y, n) => {
+    const ridge = hash2(x, y >> 2);
+    const base = hexToRgb("#6a5133");
+    if (x % 4 === 0 && ridge < 0.55) return shade(base, 0.74);
+    if (ridge > 0.75) return shade(base, 1.14);
+    return shade(base, 0.9 + n * 0.18);
+  });
+
+  buildTex(TEX.OAK_LOG_TOP, (x, y, n) => {
+    const dx = Math.abs(x - 7.5), dy = Math.abs(y - 7.5);
+    const d = Math.max(dx, dy);
+    if (d > 6.6) return hexToRgb("#533d24");
+    const ring = Math.floor(d) % 2 === 0 ? hexToRgb("#ba945e") : hexToRgb("#9c7848");
+    return shade(ring, 0.93 + n * 0.12);
+  });
+
+  buildTex(TEX.OAK_PLANKS, (x, y, n) => {
+    const row = y >> 2;
+    const seamY = y % 4 === 0;
+    const seamX = ((row % 2 === 0 && x === 0) || (row % 2 === 1 && x === 8));
+    const base = hexToRgb("#a9804b");
+    if (seamY || seamX) return hexToRgb("#654725");
+    if (y % 4 === 1) return shade(base, 1.12);
+    const grain = hash2(x >> 2, y);
+    return shade(base, 0.9 + grain * 0.18 + (n - 0.5) * 0.06);
+  });
+
+  buildTex(TEX.OAK_LEAVES, (x, y, n) => {
+    const cluster = hash2(x >> 1, y >> 1);
+    if (n < 0.23 && cluster < 0.55) return [0, 0, 0, 0]; // Cutout air holes
+    const pal = ["#3c6f24", "#4f8d31", "#2c551a", "#60a13d"].map(hexToRgb);
+    return [...pal[Math.floor((n * 0.6 + cluster * 0.4) * 4) % 4], 255];
+  });
+
+  buildTex(TEX.SAND, (x, y, n) => {
+    const ripple = Math.sin((x * 0.5 + y * 1.1)) * 0.05;
+    const base = hexToRgb("#dfd298");
+    return shade(base, 0.94 + n * 0.12 + ripple);
+  });
+
+  buildTex(TEX.WATER, (x, y, n) => {
+    const wave = Math.sin(x * 0.78 + y * 0.55) * 0.5 + 0.5;
+    const c = lerpRgb(hexToRgb("#1e5fc4"), hexToRgb("#4c9cf2"), wave * 0.65 + n * 0.25);
+    return [c[0], c[1], c[2], 195];
+  });
+
+  buildTex(TEX.GLASS, (x, y) => {
+    const border = x === 0 || x === 15 || y === 0 || y === 15;
+    if (border) return [186, 232, 245, 255];
+    const glint = (x + y === 5 || x + y === 6 || (x === 3 && y === 2) || (x === 12 && y === 12));
+    if (glint) return [225, 248, 255, 255];
+    return [0, 0, 0, 0];
+  });
+
+  buildTex(TEX.BEDROCK, (x, y, n) => {
+    const pal = ["#1c1c1c", "#323232", "#4d4d4d", "#121212"].map(hexToRgb);
+    return pal[Math.floor((n * 0.75 + hash2(x >> 1, y >> 1) * 0.25) * 4) % 4];
+  });
+
+  // Mythological Textures
+  buildTex(TEX.MARBLE, (x, y, n) => {
+    const vein = Math.abs(Math.sin((x * 0.42 + y * 0.38) + hash2(x >> 2, y >> 2) * 1.6));
+    const base = hexToRgb("#efeae0");
+    if (vein < 0.12) return hexToRgb("#c8bfae");
+    if (vein > 0.94 && n > 0.55) return hexToRgb("#e4cf9c"); // subtle gold fleck
+    return shade(base, 0.95 + n * 0.08);
+  });
+
+  buildTex(TEX.PILLAR_SIDE, (x, y, n) => {
+    // Top and bottom gilded caps + fluted marble shafts
+    if (y === 0 || y === 15) return hexToRgb("#b3882b");
+    if (y === 1 || y === 14) return (x % 2 === 0) ? hexToRgb("#f2ca63") : hexToRgb("#d6a335");
+    if (y === 2 || y === 13) return hexToRgb("#dcd6c8");
+    const flute = (x % 3 === 0) ? 0.85 : (x % 3 === 1 ? 1.03 : 0.95);
+    return shade(hexToRgb("#ede8dc"), flute + (n - 0.5) * 0.04);
+  });
+
+  buildTex(TEX.PILLAR_TOP, (x, y, n) => {
+    const d = Math.max(Math.abs(x - 7.5), Math.abs(y - 7.5));
+    if (d > 6.5) return hexToRgb("#dfb144");
+    if (d > 5.0) return hexToRgb("#d6d0c4");
+    if (d < 2.2) return hexToRgb("#f2ca63");
+    return shade(hexToRgb("#ede8dc"), 0.96 + n * 0.06);
+  });
+
+  buildTex(TEX.GOLD_BLOCK, (x, y, n) => {
+    const d = Math.max(Math.abs(x - 7.5), Math.abs(y - 7.5));
+    if (d > 6.6) return hexToRgb("#b87d14");
+    if (d > 5.4) return hexToRgb("#f7d463");
+    const sheen = (x + y > 10 && x + y < 16) ? 1.12 : 0.98;
+    return shade(hexToRgb("#f0bd38"), sheen + (n - 0.5) * 0.08);
+  });
+
+  buildTex(TEX.OBSIDIAN, (x, y, n) => {
+    const shard = hash2(x >> 1, y >> 1);
+    const pal = ["#130d21", "#201536", "#312052", "#0b0714"].map(hexToRgb);
+    if (n > 0.91 && shard > 0.6) return hexToRgb("#56368a");
+    return pal[Math.floor((n * 0.6 + shard * 0.4) * 4) % 4];
+  });
+
+  buildTex(TEX.CRYSTAL, (x, y, n) => {
+    const d = Math.abs(x - 7.5) + Math.abs(y - 7.5);
+    const facet = Math.sin(x * 0.6 - y * 0.7);
+    if (d < 3.6) return hexToRgb("#d4ffff");
+    if (x === 0 || x === 15 || y === 0 || y === 15) return hexToRgb("#1ca8c7");
+    const c = lerpRgb(hexToRgb("#26d9f5"), hexToRgb("#94faff"), (facet * 0.5 + 0.5) * 0.6 + n * 0.3);
+    return c;
+  });
+
+  buildTex(TEX.SUNSTONE, (x, y, n) => {
+    // Solar lantern frame with blazing ember heart
+    const border = x === 0 || x === 15 || y === 0 || y === 15;
+    const lattice = (x === 7 || x === 8 || y === 7 || y === 8) && (x < 3 || x > 12 || y < 3 || y > 12);
+    if (border || lattice) return hexToRgb("#6e4419");
+    const dist = Math.hypot(x - 7.5, y - 7.5) / 9.5;
+    const c = lerpRgb(hexToRgb("#fff3a8"), hexToRgb("#ff7b1c"), clamp(dist + (n - 0.5) * 0.2, 0, 1));
+    return c;
+  });
+
+  buildTex(TEX.BLOSSOM_LEAVES, (x, y, n) => {
+    const cluster = hash2(x >> 1, y >> 1);
+    if (n < 0.22 && cluster < 0.52) return [0, 0, 0, 0];
+    const pal = ["#f295be", "#ffb8d8", "#d6719e", "#ffe3f0"].map(hexToRgb);
+    return [...pal[Math.floor((n * 0.55 + cluster * 0.45) * 4) % 4], 255];
+  });
+
+  buildTex(TEX.RUNE_STONE, (x, y, n) => {
+    // Glowing arcane sigil carved into dark basalt
+    const sigil = (
+      ((x === 3 || x === 12) && y >= 3 && y <= 12) ||
+      ((y === 3 || y === 12) && x >= 3 && x <= 12) ||
+      (Math.abs(x - 7.5) + Math.abs(y - 7.5) >= 3.0 && Math.abs(x - 7.5) + Math.abs(y - 7.5) <= 4.2) ||
+      (Math.abs(x - 7.5) < 1.1 && Math.abs(y - 7.5) < 1.1)
+    );
+    if (sigil) return lerpRgb(hexToRgb("#8f5eff"), hexToRgb("#d6b5ff"), n * 0.6);
+    return shade(hexToRgb("#262236"), 0.88 + n * 0.22);
+  });
+
+  buildTex(TEX.AZURE_TILE, (x, y, n) => {
+    // Overlapping imperial glazed roof tiles
+    const ridgeY = y % 4 === 3;
+    const tileX = x % 4 === 0;
+    const base = hexToRgb("#1e6485");
+    if (ridgeY) return hexToRgb("#134259");
+    if (tileX) return shade(base, 0.84);
+    if (y % 4 === 0) return hexToRgb("#3ba4cf");
+    return shade(base, 0.94 + n * 0.14);
+  });
+
+  buildTex(TEX.SNOW, (x, y, n) => {
+    return shade(hexToRgb("#f0f6fc"), 0.95 + n * 0.06);
+  });
+
+  buildTex(TEX.SNOW_SIDE, (x, y, n) => {
+    const fringe = 2 + Math.floor(hash2(x, 99) * 3.1);
+    if (y < fringe) return shade(hexToRgb("#eff6fc"), 0.95 + n * 0.06);
+    if (y === fringe) return hexToRgb("#a4b8cc");
+    return dirtPal[Math.floor(n * 4) % 4];
+  });
+
+  buildTex(TEX.MOSS_STONE, (x, y, n) => {
+    const moss = hash2(x >> 1, y >> 1);
+    if ((moss > 0.56 && n > 0.35) || y < 2) {
+      return shade(grassPal[Math.floor(n * 4) % 4], 0.82);
+    }
+    return stonePal[Math.floor(n * 4) % 4];
+  });
+
+  buildTex(TEX.DARK_LOG_SIDE, (x, y, n) => {
+    const ridge = hash2(x, y >> 2);
+    const base = hexToRgb("#3a2b2c");
+    if (x % 4 === 0 && ridge < 0.5) return hexToRgb("#24191b");
+    if (n > 0.92 && ridge > 0.7) return hexToRgb("#4d6978"); // subtle spirit sheen
+    return shade(base, 0.9 + n * 0.2);
+  });
+
+  buildTex(TEX.DARK_LOG_TOP, (x, y, n) => {
+    const d = Math.max(Math.abs(x - 7.5), Math.abs(y - 7.5));
+    if (d > 6.5) return hexToRgb("#261b1d");
+    return shade(Math.floor(d) % 2 === 0 ? hexToRgb("#6e5456") : hexToRgb("#543f41"), 0.94 + n * 0.12);
+  });
+}
+
+// Render crisp isometric cube icon onto a target <canvas>
+function renderBlockIcon(canvas, blockId) {
+  const size = 44;
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext("2d");
+  ctx.imageSmoothingEnabled = false;
+  const meta = BLOCK_META[blockId];
+  if (!meta) return;
+
+  const makeFaceCanvas = (layer, mul) => {
+    const c = document.createElement("canvas");
+    c.width = 16; c.height = 16;
+    const g = c.getContext("2d");
+    const idata = g.createImageData(16, 16);
+    const src = tex2DImages[layer];
+    for (let i = 0; i < src.length; i += 4) {
+      idata.data[i]     = clamp(Math.round(src[i] * mul), 0, 255);
+      idata.data[i + 1] = clamp(Math.round(src[i + 1] * mul), 0, 255);
+      idata.data[i + 2] = clamp(Math.round(src[i + 2] * mul), 0, 255);
+      idata.data[i + 3] = src[i + 3] === 0 && meta.cutout ? 35 : src[i + 3];
+    }
+    g.putImageData(idata, 0, 0);
+    return c;
+  };
+
+  const cTop   = makeFaceCanvas(meta.tex[0], 1.08);
+  const cLeft  = makeFaceCanvas(meta.tex[3], 0.85);
+  const cRight = makeFaceCanvas(meta.tex[4], 0.68);
+
+  const cx = size * 0.5;
+  const cy = size * 0.5;
+  const rx = 16, ry = 8.5, h = 18;
+
+  // Top diamond: (cx, cy-h+ry?) -> standard iso projection
+  ctx.save();
+  ctx.translate(cx, cy - h * 0.5);
+  ctx.transform(rx / 16, ry / 16, -rx / 16, ry / 16, 0, -ry);
+  ctx.drawImage(cTop, 0, 0);
+  ctx.restore();
+
+  // Left face
+  ctx.save();
+  ctx.translate(cx - rx, cy - h * 0.5);
+  ctx.transform(rx / 16, ry / 16, 0, h / 16, 0, 0);
+  ctx.drawImage(cLeft, 0, 0);
+  ctx.restore();
+
+  // Right face
+  ctx.save();
+  ctx.translate(cx, cy - h * 0.5 + ry);
+  ctx.transform(rx / 16, -ry / 16, 0, h / 16, 0, 0);
+  ctx.drawImage(cRight, 0, 0);
+  ctx.restore();
+}
+
+/* ============================================================================
+ * 3. IMPROVED PERLIN NOISE (2D & 3D) & BIOME SYSTEM
+ * ========================================================================== */
+const PERM = new Uint8Array(512);
+(function initPerlin(seed = 20261218) {
+  const p = new Uint8Array(256);
+  for (let i = 0; i < 256; i++) p[i] = i;
+  let s = seed >>> 0;
+  for (let i = 255; i > 0; i--) {
+    s = (Math.imul(s, 1664525) + 1013904223) >>> 0;
+    const j = s % (i + 1);
+    const tmp = p[i]; p[i] = p[j]; p[j] = tmp;
+  }
+  for (let i = 0; i < 512; i++) PERM[i] = p[i & 255];
+})();
+
+function fade(t) { return t * t * t * (t * (t * 6 - 15) + 10); }
+function lerp(a, b, t) { return a + t * (b - a); }
+
+function grad2(hash, x, y) {
+  const h = hash & 7;
+  const u = h < 4 ? x : y;
+  const v = h < 4 ? y : x;
+  return ((h & 1) ? -u : u) + ((h & 2) ? -2.0 * v : 2.0 * v);
+}
+
+function perlin2(x, y) {
+  const X = Math.floor(x) & 255;
+  const Y = Math.floor(y) & 255;
+  const xf = x - Math.floor(x);
+  const yf = y - Math.floor(y);
+  const u = fade(xf);
+  const v = fade(yf);
+  const aa = PERM[PERM[X] + Y];
+  const ab = PERM[PERM[X] + Y + 1];
+  const ba = PERM[PERM[X + 1] + Y];
+  const bb = PERM[PERM[X + 1] + Y + 1];
+  const x1 = lerp(grad2(aa, xf, yf), grad2(ba, xf - 1, yf), u);
+  const x2 = lerp(grad2(ab, xf, yf - 1), grad2(bb, xf - 1, yf - 1), u);
+  return lerp(x1, x2, v) * 0.45; // normalized roughly [-1, 1]
+}
+
+function grad3(hash, x, y, z) {
+  const h = hash & 15;
+  const u = h < 8 ? x : y;
+  const v = h < 4 ? y : (h === 12 || h === 14 ? x : z);
+  return ((h & 1) === 0 ? u : -u) + ((h & 2) === 0 ? v : -v);
+}
+
+function perlin3(x, y, z) {
+  const X = Math.floor(x) & 255;
+  const Y = Math.floor(y) & 255;
+  const Z = Math.floor(z) & 255;
+  const xf = x - Math.floor(x);
+  const yf = y - Math.floor(y);
+  const zf = z - Math.floor(z);
+  const u = fade(xf), v = fade(yf), w = fade(zf);
+  const A  = PERM[X] + Y,     AA = PERM[A] + Z,     AB = PERM[A + 1] + Z;
+  const B  = PERM[X + 1] + Y, BA = PERM[B] + Z,     BB = PERM[B + 1] + Z;
+  return lerp(
+    lerp(
+      lerp(grad3(PERM[AA], xf, yf, zf),     grad3(PERM[BA], xf - 1, yf, zf), u),
+      lerp(grad3(PERM[AB], xf, yf - 1, zf), grad3(PERM[BB], xf - 1, yf - 1, zf), u),
+      v
+    ),
+    lerp(
+      lerp(grad3(PERM[AA + 1], xf, yf, zf - 1),     grad3(PERM[BA + 1], xf - 1, yf, zf - 1), u),
+      lerp(grad3(PERM[AB + 1], xf, yf - 1, zf - 1), grad3(PERM[BB + 1], xf - 1, yf - 1, zf - 1), u),
+      v
+    ),
+    w
+  );
+}
+
+function fbm2(x, z, octaves = 4, lac = 2.0, gain = 0.5) {
+  let sum = 0, amp = 0.5, freq = 1, norm = 0;
+  for (let i = 0; i < octaves; i++) {
+    sum += amp * perlin2(x * freq, z * freq);
+    norm += amp;
+    amp *= gain;
+    freq *= lac;
+  }
+  return sum / norm;
+}
+
+function ridged2(x, z, octaves = 4) {
+  let sum = 0, amp = 0.5, freq = 1, norm = 0;
+  for (let i = 0; i < octaves; i++) {
+    const n = 1.0 - Math.abs(perlin2(x * freq, z * freq));
+    sum += amp * n * n;
+    norm += amp;
+    amp *= 0.5;
+    freq *= 2.1;
+  }
+  return sum / norm;
+}
+
+function getBiomeInfo(wx, wz) {
+  const dist = Math.hypot(wx, wz);
+  if (dist < 62) {
+    return { id: "sanctuary", name: "星陨圣域 · Astral Sanctuary", temp: 0.5, moist: 0.6 };
+  }
+  const temp  = fbm2(wx * 0.0032 + 12.3, wz * 0.0032 - 8.7, 3) * 0.5 + 0.5;
+  const moist = fbm2(wx * 0.0036 - 24.1, wz * 0.0036 + 19.4, 3) * 0.5 + 0.5;
+  const mount = ridged2(wx * 0.0045 + 5.2, wz * 0.0045 + 3.1, 3);
+
+  if (mount > 0.67 && temp < 0.52) return { id: "frost", name: "苍穹雪峰 · Frost Peaks", temp, moist, mount };
+  if (temp > 0.63 && moist < 0.44) return { id: "desert", name: "黄金沙海 · Golden Dunes", temp, moist, mount };
+  if (moist > 0.58)                return { id: "mystic", name: "秘境灵林 · Mystic Grove", temp, moist, mount };
+  return { id: "plains", name: "翡翠原野 · Emerald Plains", temp, moist, mount };
+}
+
+function getTerrainHeight(wx, wz) {
+  const dist = Math.hypot(wx, wz);
+
+  // Pure Perlin multi-octave base height with domain warp
+  const warpX = fbm2(wx * 0.006, wz * 0.006, 2) * 14;
+  const warpZ = fbm2(wx * 0.006 + 31.7, wz * 0.006 - 17.2, 2) * 14;
+  const cont  = fbm2((wx + warpX) * 0.0048, (wz + warpZ) * 0.0048, 4);
+  const hills = fbm2(wx * 0.018, wz * 0.018, 3);
+  const ridge = ridged2(wx * 0.0065 + 4.2, wz * 0.0065 - 9.1, 4);
+
+  const biome = getBiomeInfo(wx, wz);
+  let rawH = 30 + cont * 17 + hills * 6;
+  if (biome.id === "frost") {
+    rawH += Math.max(0, ridge - 0.42) * 44;
+  } else if (biome.id === "desert") {
+    rawH = 29 + cont * 10 + Math.abs(hills) * 4;
+  } else {
+    rawH += Math.max(0, ridge - 0.62) * 24;
+  }
+
+  // Sculpt central mythological valley harmoniously into the Perlin terrain
+  if (dist < 92) {
+    let basinH = 31;
+    if (dist < 28.5) {
+      // Sacred crater lake dipping to y=20..22
+      const t = dist / 28.5;
+      basinH = 20 + t * t * 5.5;
+    } else if (dist < 42) {
+      // Marble terrace ring around lake
+      basinH = 30 + smoothstep(28.5, 40, dist) * 2.0;
+    } else {
+      // Scenic elevated terraces on NW (Dragon) and NE (World Tree), flat approach on South (+Z)
+      const southCorridor = smoothstep(14, 4, Math.abs(wx)) * smoothstep(20, 48, wz);
+      const nwDragon = Math.exp(-(((wx + 38) ** 2 + (wz + 24) ** 2) / 360)) * 13;
+      const neTree   = Math.exp(-(((wx - 38) ** 2 + (wz + 22) ** 2) / 420)) * 7;
+      basinH = 32 + (nwDragon + neTree) * (1 - southCorridor) + hills * 1.4;
+    }
+    const blend = smoothstep(56, 92, dist);
+    return Math.round(lerp(basinH, rawH, blend));
+  }
+
+  return clamp(Math.round(rawH), 4, 88);
+}
+
+/* ============================================================================
+ * 4. MYTHOLOGICAL SANCTUARY & INFINITE PROCEDURAL WORLD GENERATOR
+ * ========================================================================== */
+const chunks = new Map();       // "cx,cz" -> Chunk
+const worldEdits = new Map();   // "cx,cz" -> Map<localIdx, blockId>
+
+function chunkKey(cx, cz) { return `${cx},${cz}`; }
+function localIndex(lx, ly, lz) { return (ly << 8) | (lz << 4) | lx; }
+
+function createChunkSetter(cx, cz, blocks) {
+  const x0 = cx * CHUNK_W;
+  const z0 = cz * CHUNK_W;
+  const x1 = x0 + CHUNK_W - 1;
+  const z1 = z0 + CHUNK_W - 1;
+
+  function set(wx, wy, wz, id, overwrite = true) {
+    if (wy < 1 || wy >= CHUNK_H || wx < x0 || wx > x1 || wz < z0 || wz > z1) return;
+    const idx = localIndex(wx - x0, wy, wz - z0);
+    if (!overwrite && blocks[idx] !== BLOCK.AIR && blocks[idx] !== BLOCK.WATER) return;
+    blocks[idx] = id;
+  }
+
+  function box(ax, ay, az, bx, by, bz, id, overwrite = true) {
+    const minX = Math.max(x0, Math.min(ax, bx));
+    const maxX = Math.min(x1, Math.max(ax, bx));
+    const minZ = Math.max(z0, Math.min(az, bz));
+    const maxZ = Math.min(z1, Math.max(az, bz));
+    if (minX > maxX || minZ > maxZ) return;
+    const minY = Math.max(1, Math.min(ay, by));
+    const maxY = Math.min(CHUNK_H - 1, Math.max(ay, by));
+    for (let y = minY; y <= maxY; y++) {
+      for (let z = minZ; z <= maxZ; z++) {
+        for (let x = minX; x <= maxX; x++) {
+          const idx = localIndex(x - x0, y, z - z0);
+          if (overwrite || blocks[idx] === BLOCK.AIR || blocks[idx] === BLOCK.WATER) {
+            blocks[idx] = id;
+          }
+        }
+      }
+    }
+  }
+
+  function cyl(cxw, cyw, czw, r, h, id, hollow = false) {
+    const rCeil = Math.ceil(r);
+    if (cxw + rCeil < x0 || cxw - rCeil > x1 || czw + rCeil < z0 || czw - rCeil > z1) return;
+    const r2 = r * r;
+    const ri2 = Math.max(0, r - 1.2) ** 2;
+    const minX = Math.max(x0, Math.floor(cxw - rCeil));
+    const maxX = Math.min(x1, Math.ceil(cxw + rCeil));
+    const minZ = Math.max(z0, Math.floor(czw - rCeil));
+    const maxZ = Math.min(z1, Math.ceil(czw + rCeil));
+    const minY = Math.max(1, Math.floor(cyw));
+    const maxY = Math.min(CHUNK_H - 1, Math.floor(cyw + h - 1));
+    for (let z = minZ; z <= maxZ; z++) {
+      for (let x = minX; x <= maxX; x++) {
+        const d2 = (x - cxw) * (x - cxw) + (z - czw) * (z - czw);
+        if (d2 <= r2 && (!hollow || d2 >= ri2)) {
+          for (let y = minY; y <= maxY; y++) {
+            blocks[localIndex(x - x0, y, z - z0)] = id;
+          }
+        }
+      }
+    }
+  }
+
+  function sphere(cxw, cyw, czw, r, id, overwrite = true) {
+    const rCeil = Math.ceil(r);
+    if (cxw + rCeil < x0 || cxw - rCeil > x1 || czw + rCeil < z0 || czw - rCeil > z1) return;
+    const r2 = r * r;
+    const minX = Math.max(x0, Math.floor(cxw - rCeil));
+    const maxX = Math.min(x1, Math.ceil(cxw + rCeil));
+    const minZ = Math.max(z0, Math.floor(czw - rCeil));
+    const maxZ = Math.min(z1, Math.ceil(czw + rCeil));
+    const minY = Math.max(1, Math.floor(cyw - rCeil));
+    const maxY = Math.min(CHUNK_H - 1, Math.ceil(cyw + rCeil));
+    for (let y = minY; y <= maxY; y++) {
+      const dy2 = (y - cyw) * (y - cyw);
+      for (let z = minZ; z <= maxZ; z++) {
+        const dz2 = (z - czw) * (z - czw);
+        for (let x = minX; x <= maxX; x++) {
+          if ((x - cxw) * (x - cxw) + dz2 + dy2 <= r2) {
+            set(x, y, z, id, overwrite);
+          }
+        }
+      }
+    }
+  }
+
+  return { set, box, cyl, sphere, x0, x1, z0, z1 };
+}
+
+/* Stamp Central Mythological Sanctuary (spanning roughly x,z in [-68, 68]) */
+function stampCentralSanctuary(cx, cz, blocks) {
+  if (cx < -5 || cx > 5 || cz < -5 || cz > 5) return;
+  const S = createChunkSetter(cx, cz, blocks);
+
+  // -------------------------------------------------------------------------
+  // A. SOUTH PROMENADE, GUARDIAN ARCH GATE & GRAND MARBLE BRIDGE
+  // -------------------------------------------------------------------------
+  // Spawn Dais at (0, 32, 48)
+  S.box(-6, 29, 44, 6, 31, 53, BLOCK.MARBLE);
+  S.box(-7, 32, 44, -7, 32, 53, BLOCK.MARBLE);
+  S.box( 7, 32, 44,  7, 32, 53, BLOCK.MARBLE);
+  // Corner braziers on spawn terrace
+  for (const sx of [-6, 6]) {
+    for (const sz of [44, 52]) {
+      S.box(sx, 32, sz, sx, 33, sz, BLOCK.PILLAR);
+      S.set(sx, 34, sz, BLOCK.SUNSTONE);
+    }
+  }
+
+  // Causeway walkway z = 35..43
+  S.box(-4, 29, 35, 4, 31, 43, BLOCK.MARBLE);
+  S.box(-3, 31, 35, 3, 31, 43, BLOCK.PILLAR);
+
+  // Grand Triumphal Guardian Gate at z = 36
+  for (const gx of [-6, 6]) {
+    S.box(gx - 1, 30, 35, gx + 1, 32, 37, BLOCK.MARBLE);
+    S.box(gx, 33, 36, gx, 45, 36, BLOCK.PILLAR);
+    S.set(gx, 46, 36, BLOCK.GOLD_BLOCK);
+    S.set(gx, 47, 36, BLOCK.CRYSTAL);
+    // Flanking winged buttresses
+    S.box(gx - 1, 33, 36, gx - 1, 38, 36, BLOCK.MARBLE);
+    S.box(gx + 1, 33, 36, gx + 1, 38, 36, BLOCK.MARBLE);
+  }
+  // Stepped Archway Beam + Azure Roof + Floating Crystal Crown
+  for (let x = -7; x <= 7; x++) {
+    const archY = 44 + Math.round(Math.cos((x / 7) * 1.1) * 3.0);
+    S.box(x, archY, 35, x, archY + 1, 37, BLOCK.MARBLE);
+    S.set(x, archY + 2, 35, BLOCK.AZURE_TILE);
+    S.set(x, archY + 2, 37, BLOCK.AZURE_TILE);
+    S.set(x, archY + 3, 36, BLOCK.GOLD_BLOCK);
+  }
+  S.box(-1, 50, 36, 1, 52, 36, BLOCK.CRYSTAL);
+  S.set(0, 51, 36, BLOCK.SUNSTONE);
+
+  // Arched Lake Bridge from z = 12..34
+  for (let z = 12; z <= 34; z++) {
+    const t = (z - 12) / 22;
+    const deckY = 30 + Math.round(Math.sin(t * Math.PI) * 3.2);
+    S.box(-3, deckY - 1, z, 3, deckY, z, BLOCK.MARBLE);
+    S.box(-2, deckY, z, 2, deckY, z, BLOCK.MARBLE);
+    S.set(0, deckY, z, BLOCK.GOLD_BLOCK);
+    // Railings & lanterns every 4 blocks
+    S.set(-3, deckY + 1, z, z % 4 === 0 ? BLOCK.PILLAR : BLOCK.MARBLE);
+    S.set( 3, deckY + 1, z, z % 4 === 0 ? BLOCK.PILLAR : BLOCK.MARBLE);
+    if (z % 4 === 0) {
+      S.set(-3, deckY + 2, z, BLOCK.SUNSTONE);
+      S.set( 3, deckY + 2, z, BLOCK.SUNSTONE);
+    }
+    // Bridge support piers into lake
+    if (z === 17 || z === 23 || z === 29) {
+      S.box(-3, 19, z, -3, deckY - 1, z, BLOCK.PILLAR);
+      S.box( 3, 19, z,  3, deckY - 1, z, BLOCK.PILLAR);
+    }
+  }
+
+  // -------------------------------------------------------------------------
+  // B. CENTRAL OCTAGONAL STAR PLAZA & CARDINAL BRIDGES (r <= 13, y = 29..30)
+  // -------------------------------------------------------------------------
+  for (let z = -13; z <= 13; z++) {
+    for (let x = -13; x <= 13; x++) {
+      if (x < S.x0 || x > S.x1 || z < S.z0 || z > S.z1) continue;
+      const manh = Math.abs(x) + Math.abs(z);
+      const cheb = Math.max(Math.abs(x), Math.abs(z));
+      if (cheb <= 12 && manh <= 17) {
+        S.box(x, 22, z, x, 29, z, BLOCK.STONE);
+        // Star compass pattern on plaza top (y=30)
+        let topId = BLOCK.MARBLE;
+        if (x === 0 || z === 0 || Math.abs(x) === Math.abs(z)) {
+          topId = (cheb <= 4) ? BLOCK.GOLD_BLOCK : BLOCK.OBSIDIAN;
+        }
+        if (cheb <= 2 && manh <= 3) topId = BLOCK.CRYSTAL;
+        if (cheb === 12 || manh === 17) topId = BLOCK.PILLAR;
+        S.set(x, 30, z, topId);
+      }
+    }
+  }
+  // Four Ornate Plaza Pavilions at (±8, ±8)
+  for (const px of [-8, 8]) {
+    for (const pz of [-8, 8]) {
+      S.box(px, 31, pz, px, 35, pz, BLOCK.PILLAR);
+      S.set(px, 36, pz, BLOCK.GOLD_BLOCK);
+      S.set(px, 37, pz, BLOCK.SUNSTONE);
+    }
+  }
+
+  // North, East, West Cardinal Bridges across lake (r = 13..31)
+  for (let d = 13; d <= 31; d++) {
+    const arch = 30 + Math.round(Math.sin(((d - 13) / 18) * Math.PI) * 2.2);
+    // North (-Z)
+    S.box(-2, arch - 1, -d, 2, arch, -d, BLOCK.MARBLE);
+    S.set(-2, arch + 1, -d, d % 5 === 0 ? BLOCK.SUNSTONE : BLOCK.MARBLE);
+    S.set( 2, arch + 1, -d, d % 5 === 0 ? BLOCK.SUNSTONE : BLOCK.MARBLE);
+    // East (+X)
+    S.box(d, arch - 1, -2, d, arch, 2, BLOCK.MARBLE);
+    S.set(d, arch + 1, -2, d % 5 === 0 ? BLOCK.SUNSTONE : BLOCK.MARBLE);
+    S.set(d, arch + 1,  2, d % 5 === 0 ? BLOCK.SUNSTONE : BLOCK.MARBLE);
+    // West (-X)
+    S.box(-d, arch - 1, -2, -d, arch, 2, BLOCK.MARBLE);
+    S.set(-d, arch + 1, -2, d % 5 === 0 ? BLOCK.SUNSTONE : BLOCK.MARBLE);
+    S.set(-d, arch + 1,  2, d % 5 === 0 ? BLOCK.SUNSTONE : BLOCK.MARBLE);
+  }
+
+  // -------------------------------------------------------------------------
+  // C. SPIRAL ASTRAL STAIRWAY (Walkable climb from y=30 up to Floating Island y=65!)
+  // -------------------------------------------------------------------------
+  // Sweeps 1.35 turns around center (0, -3) from angle +0.55 rad to +9.0 rad
+  const numSteps = 140;
+  for (let i = 0; i <= numSteps; i++) {
+    const t = i / numSteps;
+    const ang = 0.65 + t * Math.PI * 2.55;
+    const rad = 16.5 + Math.sin(t * Math.PI) * 4.2;
+    const sy  = 31 + Math.floor(t * 34.5); // 31 -> 65
+    const sx  = Math.round(Math.cos(ang) * rad);
+    const sz  = Math.round(Math.sin(ang) * rad) - 3;
+
+    // 3x3 crystal-rimmed marble platform per step so player walks effortlessly
+    for (let dz = -1; dz <= 1; dz++) {
+      for (let dx = -1; dx <= 1; dx++) {
+        const wx = sx + dx, wz = sz + dz;
+        const isEdge = (dx === 0 && dz === 0) ? false : (Math.abs(dx) + Math.abs(dz) === 2);
+        S.set(wx, sy, wz, isEdge ? BLOCK.GOLD_BLOCK : BLOCK.MARBLE);
+        S.set(wx, sy - 1, wz, BLOCK.OBSIDIAN, false);
+        // Clear headroom above stairs!
+        S.set(wx, sy + 1, wz, BLOCK.AIR);
+        S.set(wx, sy + 2, wz, BLOCK.AIR);
+        S.set(wx, sy + 3, wz, BLOCK.AIR);
+      }
+    }
+    if (i % 10 === 0) {
+      const rx = Math.round(Math.cos(ang) * (rad + 2.2));
+      const rz = Math.round(Math.sin(ang) * (rad + 2.2)) - 3;
+      S.set(rx, sy + 1, rz, BLOCK.PILLAR);
+      S.set(rx, sy + 2, rz, (i % 20 === 0) ? BLOCK.CRYSTAL : BLOCK.SUNSTONE);
+    }
+  }
+
+  // -------------------------------------------------------------------------
+  // D. FLOATING CELESTIAL SKY ISLAND & PARTHENON ACROPOLIS (Center 0, 65, -4)
+  // -------------------------------------------------------------------------
+  const islCenterZ = -4;
+  const islTopY = 65;
+  const islR = 20;
+  for (let z = islCenterZ - islR; z <= islCenterZ + islR; z++) {
+    for (let x = -islR; x <= islR; x++) {
+      if (x < S.x0 || x > S.x1 || z < S.z0 || z > S.z1) continue;
+      const d = Math.hypot(x, z - islCenterZ);
+      const jagged = perlin2(x * 0.16 + 3.1, z * 0.16 - 2.4) * 3.2;
+      if (d <= islR - 0.5 + jagged * 0.4) {
+        const depth = Math.max(2, Math.round((1 - d / (islR + 2)) * 16 + jagged));
+        const botY = islTopY - depth;
+        for (let y = botY; y <= islTopY; y++) {
+          let id = BLOCK.STONE;
+          if (y === islTopY) id = (d < 15.5) ? BLOCK.MARBLE : BLOCK.GRASS;
+          else if (y >= islTopY - 2) id = (d < 14) ? BLOCK.MARBLE : BLOCK.DIRT;
+          else if (y <= botY + 2) id = (hash3(x, y, z) > 0.72) ? BLOCK.CRYSTAL : BLOCK.OBSIDIAN;
+          else if (hash3(x, y, z) > 0.88) id = BLOCK.CRYSTAL;
+          else if (hash3(x, y, z) > 0.74) id = BLOCK.MOSS_STONE;
+          S.set(x, y, z, id);
+        }
+      }
+    }
+  }
+
+  // Hanging Sky Waterfall pouring off the island (x=-12..-11, z=9..10) into Sacred Lake!
+  for (let y = 28; y <= 65; y++) {
+    S.set(-12, y, 9, BLOCK.WATER);
+    S.set(-11, y, 9, BLOCK.WATER);
+  }
+  S.box(-13, 65, 8, -10, 66, 9, BLOCK.CRYSTAL);
+  S.set(-12, 66, 9, BLOCK.WATER);
+  S.set(-11, 66, 9, BLOCK.WATER);
+
+  // Temple Stepped Stylobate (y = 66..67)
+  S.box(-12, 66, -16, 12, 66, 8, BLOCK.MARBLE);
+  S.box(-11, 67, -15, 11, 67, 7, BLOCK.MARBLE);
+  // Star inlay temple floor
+  S.box(-7, 67, -11, 7, 67, 3, BLOCK.OBSIDIAN);
+  for (let i = -6; i <= 6; i++) {
+    S.set(i, 67, -4, BLOCK.GOLD_BLOCK);
+    S.set(0, 67, -4 + i, BLOCK.GOLD_BLOCK);
+  }
+
+  // Perimeter Fluted Temple Colonnade (16 tall pillars, y = 68..78)
+  const colXs = [-10, -5, 0, 5, 10];
+  const colZs = [-14, -9, -4, 1, 6];
+  for (const x of colXs) {
+    for (const z of colZs) {
+      if (Math.abs(x) < 10 && z > -14 && z < 6) continue;
+      if (x === 0 && z === 6) continue; // Grand front entrance gap
+      S.box(x, 68, z, x, 77, z, BLOCK.PILLAR);
+      S.set(x, 78, z, BLOCK.GOLD_BLOCK);
+    }
+  }
+
+  // Temple Architrave & Sloped Azure-Gold Roof (y = 79..87)
+  S.box(-11, 79, -15, 11, 80, 7, BLOCK.MARBLE);
+  S.box(-9, 79, -13, 9, 80, 5, BLOCK.AIR); // Hollow ceiling interior
+  for (let step = 0; step <= 6; step++) {
+    const ry = 81 + step;
+    const rx = 12 - step * 2;
+    S.box(-rx, ry, -16, rx, ry, 8, BLOCK.AZURE_TILE);
+    // Hollow vaulted attic & central starry oculus (r <= 4)
+    if (rx >= 3) {
+      S.box(-(rx - 2), ry, -14, rx - 2, ry, 6, BLOCK.AIR);
+    }
+    // Gilded gable edges
+    S.set(-rx, ry, 8, BLOCK.GOLD_BLOCK);
+    S.set( rx, ry, 8, BLOCK.GOLD_BLOCK);
+    S.set(-rx, ry, -16, BLOCK.GOLD_BLOCK);
+    S.set( rx, ry, -16, BLOCK.GOLD_BLOCK);
+  }
+  // Open Oculus skylight in roof center + floating golden sun finial
+  S.box(-3, 81, -7, 3, 88, -1, BLOCK.AIR);
+  for (const fx of [-11, 11]) {
+    for (const fz of [-15, 7]) {
+      S.set(fx, 81, fz, BLOCK.GOLD_BLOCK);
+      S.set(fx, 82, fz, BLOCK.SUNSTONE);
+    }
+  }
+
+  // Levitating Astral Astrolabe Core inside the Sanctuary (0, 73, -4)
+  for (let a = 0; a < 24; a++) {
+    const ang = (a / 24) * Math.PI * 2;
+    // Tilted Gold Ring
+    const rx1 = Math.round(Math.cos(ang) * 4);
+    const ry1 = Math.round(Math.sin(ang) * 2.5) + 73;
+    const rz1 = Math.round(Math.sin(ang) * 3.5) - 4;
+    S.set(rx1, ry1, rz1, BLOCK.GOLD_BLOCK);
+    // Counter-tilted Obsidian & Crystal Ring
+    const rx2 = Math.round(Math.cos(ang) * 3.2);
+    const ry2 = Math.round(-Math.sin(ang) * 3.0) + 73;
+    const rz2 = Math.round(Math.cos(ang) * 2.2) - 4;
+    S.set(rx2, ry2, rz2, a % 3 === 0 ? BLOCK.CRYSTAL : BLOCK.OBSIDIAN);
+  }
+  S.box(-1, 72, -5, 1, 74, -3, BLOCK.CRYSTAL);
+  S.set(0, 73, -4, BLOCK.SUNSTONE);
+
+  // -------------------------------------------------------------------------
+  // E. THE WORLD TREE OF CELESTIAL BLOSSOMS (x = +38, z = -22)
+  // -------------------------------------------------------------------------
+  const wtX = 38, wtZ = -22, wtBaseY = 36;
+  // Mossy stepped sacred mound
+  S.cyl(wtX, 31, wtZ, 9.5, 6, BLOCK.MOSS_STONE);
+  S.cyl(wtX, 36, wtZ, 7.5, 2, BLOCK.GRASS);
+  // Sweeping gnarled roots
+  for (let b = 0; b < 6; b++) {
+    const ang = (b / 6) * Math.PI * 2 + 0.3;
+    for (let t = 0; t <= 12; t++) {
+      const rx = Math.round(wtX + Math.cos(ang) * (2.5 + t * 0.6));
+      const rz = Math.round(wtZ + Math.sin(ang) * (2.5 + t * 0.6));
+      const ry = wtBaseY + Math.round((1 - t / 12) * 5.0);
+      S.sphere(rx, ry, rz, 1.3, b % 2 === 0 ? BLOCK.DARK_LOG : BLOCK.MOSS_STONE);
+    }
+  }
+  // Colossal twisted trunk (y = 36..64) with hollow glowing spirit shrine inside
+  for (let y = wtBaseY; y <= 65; y++) {
+    const p = (y - wtBaseY) / 29;
+    const cxw = wtX + Math.sin(p * Math.PI * 1.4) * 1.8;
+    const czw = wtZ + Math.cos(p * Math.PI * 1.2) * 1.5;
+    const r = lerp(3.4, 1.6, p);
+    S.cyl(cxw, y, czw, r, 1, BLOCK.DARK_LOG, y >= 38 && y <= 44);
+    if (y % 4 === 0) S.set(Math.round(cxw + r * 0.8), y, Math.round(czw), BLOCK.CRYSTAL);
+  }
+  // Hollow door on west side facing central lake + inner altar
+  S.box(wtX - 4, 38, wtZ - 1, wtX - 1, 41, wtZ + 1, BLOCK.AIR);
+  S.set(wtX, 38, wtZ, BLOCK.GOLD_BLOCK);
+  S.set(wtX, 39, wtZ, BLOCK.CRYSTAL);
+
+  // Sweeping Multi-Tier Blossom Canopy & Spirit Lanterns
+  const canopyBlobs = [
+    [0, 66, 0, 9], [-7, 63, -4, 6.5], [7, 64, 3, 6.5],
+    [-4, 62, 7, 6], [6, 61, -6, 6], [0, 71, 0, 7],
+    [-9, 59, 2, 4.5], [9, 60, -2, 4.5], [2, 69, -5, 5],
+  ];
+  for (const [ox, oy, oz, r] of canopyBlobs) {
+    // Branch connecting trunk to canopy blob
+    const steps = 10;
+    for (let s = 0; s <= steps; s++) {
+      const k = s / steps;
+      S.sphere(wtX + ox * k, 58 + (oy - 58) * k, wtZ + oz * k, 1.0, BLOCK.DARK_LOG);
+    }
+    S.sphere(wtX + ox, oy, wtZ + oz, r, BLOCK.BLOSSOM_LEAVES, false);
+  }
+  // Hanging firefly sunstone & crystal vines under canopy
+  const lanterns = [[-6,60,-3], [6,60,2], [-3,59,6], [5,58,-5], [0,61,5], [-8,56,1], [8,57,-1]];
+  for (const [lx, ly, lz] of lanterns) {
+    S.box(wtX + lx, ly - 4, wtZ + lz, wtX + lx, ly, wtZ + lz, BLOCK.OAK_LEAVES);
+    S.set(wtX + lx, ly - 5, wtZ + lz, (lx + lz) % 2 === 0 ? BLOCK.SUNSTONE : BLOCK.CRYSTAL);
+  }
+
+  // -------------------------------------------------------------------------
+  // F. THE OBSIDIAN DRAGON SPIRE (x = -38, z = -24)
+  // -------------------------------------------------------------------------
+  const drX = -38, drZ = -24;
+  // Jagged volcanic mountain spire
+  for (let z = drZ - 12; z <= drZ + 12; z++) {
+    for (let x = drX - 12; x <= drX + 12; x++) {
+      if (x < S.x0 || x > S.x1 || z < S.z0 || z > S.z1) continue;
+      const d = Math.hypot(x - drX, z - drZ);
+      if (d <= 11) {
+        const spireH = 34 + Math.round(Math.max(0, 1 - d / 11) * 30 + perlin2(x * 0.25, z * 0.25) * 4);
+        for (let y = 32; y <= spireH; y++) {
+          const id = (y > 52 || hash3(x, y, z) > 0.65) ? BLOCK.OBSIDIAN : BLOCK.STONE;
+          S.set(x, y, z, id);
+        }
+        if (d < 4 && spireH > 58) S.set(x, spireH, z, BLOCK.RUNE_STONE);
+      }
+    }
+  }
+  // Parametric Coiling Dragon Wyrm spiraling up the spire (y = 38..71)
+  const drSegs = 68;
+  for (let i = 0; i <= drSegs; i++) {
+    const t = i / drSegs;
+    const ang = -1.2 + t * Math.PI * 3.1;
+    const rad = lerp(9.5, 3.6, t);
+    const px = drX + Math.cos(ang) * rad;
+    const py = 38 + t * 33;
+    const pz = drZ + Math.sin(ang) * rad;
+    const segR = t > 0.88 ? 2.2 : lerp(1.9, 1.3, t);
+    S.sphere(px, py, pz, segR, BLOCK.OBSIDIAN);
+    // Gold belly ridge & glowing rune dorsal spikes
+    S.set(Math.round(px), Math.round(py - segR + 0.5), Math.round(pz), BLOCK.GOLD_BLOCK);
+    if (i % 3 === 0) {
+      S.set(Math.round(px), Math.round(py + segR + 0.6), Math.round(pz), BLOCK.RUNE_STONE);
+    }
+  }
+  // Fierce Dragon Head & Wings at top (y = 70, facing SE toward central temple)
+  const headX = drX + 4, headY = 70, headZ = drZ + 4;
+  S.box(headX - 2, headY - 1, headZ - 2, headX + 3, headY + 2, headZ + 3, BLOCK.OBSIDIAN);
+  S.box(headX + 2, headY - 1, headZ + 1, headX + 5, headY, headZ + 3, BLOCK.OBSIDIAN); // upper snout
+  S.box(headX + 2, headY - 2, headZ + 1, headX + 5, headY - 2, headZ + 3, BLOCK.GOLD_BLOCK); // jaw
+  S.set(headX + 1, headY + 1, headZ + 3, BLOCK.SUNSTONE); // fiery eyes
+  S.set(headX + 3, headY + 1, headZ + 0, BLOCK.SUNSTONE);
+  // Horns
+  S.box(headX - 2, headY + 3, headZ - 2, headX - 4, headY + 5, headZ - 3, BLOCK.GOLD_BLOCK);
+  S.box(headX - 2, headY + 3, headZ + 1, headX - 3, headY + 5, headZ + 0, BLOCK.GOLD_BLOCK);
+  // Blazing Solar Orb held in dragon jaws
+  S.sphere(headX + 7, headY + 1, headZ + 4, 1.8, BLOCK.SUNSTONE);
+  // Spread Wing Frames
+  for (let w = 1; w <= 9; w++) {
+    const wy = 62 + Math.round(Math.sin((w / 9) * 1.4) * 7);
+    S.box(drX - w, wy, drZ - 2, drX - w, wy + 1, drZ - 2, BLOCK.OBSIDIAN);
+    S.box(drX - w, wy - 3, drZ - 2, drX - w, wy - 1, drZ - 2, w % 2 === 0 ? BLOCK.SUNSTONE : BLOCK.RUNE_STONE);
+    S.box(drX - 2, wy, drZ - w, drX - 2, wy + 1, drZ - w, BLOCK.OBSIDIAN);
+    S.box(drX - 2, wy - 3, drZ - w, drX - 2, wy - 1, drZ - w, w % 2 === 0 ? BLOCK.SUNSTONE : BLOCK.RUNE_STONE);
+  }
+
+  // -------------------------------------------------------------------------
+  // G. TWIN ASTRAL OBELISKS & STONEHENGE RUNE CIRCLES (x = ±40, z = +20)
+  // -------------------------------------------------------------------------
+  for (const ox of [-40, 40]) {
+    const oz = 20;
+    S.cyl(ox, 29, oz, 7.5, 2, BLOCK.MARBLE);
+    S.cyl(ox, 31, oz, 2.2, 2, BLOCK.OBSIDIAN);
+    // Needle obelisk (y = 33..54)
+    for (let y = 33; y <= 54; y++) {
+      const r = y < 42 ? 1.5 : (y < 49 ? 1.0 : 0.4);
+      const id = (y % 4 === 0) ? BLOCK.RUNE_STONE : (y === 54 ? BLOCK.GOLD_BLOCK : BLOCK.OBSIDIAN);
+      S.box(Math.round(ox - r), y, Math.round(oz - r), Math.round(ox + r), y, Math.round(oz + r), id);
+    }
+    S.set(ox, 56, oz, BLOCK.CRYSTAL);
+    // Ring of 8 mossy rune monoliths
+    for (let k = 0; k < 8; k++) {
+      const a = (k / 8) * Math.PI * 2;
+      const mx = Math.round(ox + Math.cos(a) * 6.5);
+      const mz = Math.round(oz + Math.sin(a) * 6.5);
+      S.box(mx, 31, mz, mx, 35 + (k % 2), mz, BLOCK.MOSS_STONE);
+      S.set(mx, 36 + (k % 2), mz, k % 2 === 0 ? BLOCK.CRYSTAL : BLOCK.RUNE_STONE);
+    }
+  }
+
+  // -------------------------------------------------------------------------
+  // H. SUNKEN CRYSTAL CRYPT & HIDDEN NORTH WATERFALL STAIRCASE (y = 12..21)
+  // -------------------------------------------------------------------------
+  // Vaulted underground chamber beneath central lake
+  S.box(-14, 11, -14, 14, 21, 14, BLOCK.OBSIDIAN);
+  S.box(-12, 12, -12, 12, 19, 12, BLOCK.AIR); // Hollow crypt!
+  S.box(-12, 12, -12, 12, 12, 12, BLOCK.MARBLE);
+  // Crypt pillars & crystal clusters
+  for (const px of [-8, 0, 8]) {
+    for (const pz of [-8, 0, 8]) {
+      if (px === 0 && pz === 0) continue;
+      S.box(px, 13, pz, px, 19, pz, BLOCK.PILLAR);
+      S.set(px, 16, pz, BLOCK.RUNE_STONE);
+    }
+  }
+  // Central Golden Treasure Altar & Crystal Stalactites
+  S.box(-2, 13, -2, 2, 13, 2, BLOCK.GOLD_BLOCK);
+  S.set(0, 14, 0, BLOCK.CRYSTAL);
+  S.set(0, 15, 0, BLOCK.SUNSTONE);
+  for (const [cxw, czw] of [[-5,-5],[5,-5],[-5,5],[5,5],[0,-9],[0,9],[-9,0],[9,0]]) {
+    S.box(cxw, 18, czw, cxw, 19, czw, BLOCK.CRYSTAL);
+  }
+  // Grand Stairway Tunnel from North Shore (0, 31, -34) descending into Crypt (0, 13, -13)!
+  for (let s = 0; s <= 21; s++) {
+    const tz = -34 + s;
+    const ty = 31 - Math.round((s / 21) * 18);
+    S.box(-3, ty - 1, tz, 3, ty + 4, tz, BLOCK.MOSS_STONE);
+    S.box(-2, ty + 1, tz, 2, ty + 3, tz, BLOCK.AIR);
+    S.box(-2, ty, tz, 2, ty, tz, BLOCK.MARBLE);
+    if (s % 4 === 0) {
+      S.set(-2, ty + 2, tz, BLOCK.SUNSTONE);
+      S.set( 2, ty + 2, tz, BLOCK.SUNSTONE);
+    }
+  }
+  // Entrance arch on north shore
+  S.box(-3, 30, -35, 3, 35, -34, BLOCK.MARBLE);
+  S.box(-2, 31, -35, 2, 34, -34, BLOCK.AIR);
+  S.set(-3, 35, -35, BLOCK.CRYSTAL);
+  S.set( 3, 35, -35, BLOCK.CRYSTAL);
+}
+
+/* Infinite Procedural Macro-Cell Mythic Ruins & Sky Islets beyond r > 76 */
+function stampInfiniteMythicRuins(cx, cz, blocks) {
+  const x0 = cx * CHUNK_W, z0 = cz * CHUNK_W;
+  const x1 = x0 + 15, z1 = z0 + 15;
+  // Check nearby 64x64 macro cells
+  const cellMinX = Math.floor((x0 - 14) / 64);
+  const cellMaxX = Math.floor((x1 + 14) / 64);
+  const cellMinZ = Math.floor((z0 - 14) / 64);
+  const cellMaxZ = Math.floor((z1 + 14) / 64);
+
+  const S = createChunkSetter(cx, cz, blocks);
+
+  for (let mz = cellMinZ; mz <= cellMaxZ; mz++) {
+    for (let mx = cellMinX; mx <= cellMaxX; mx++) {
+      const rnd = hash2(mx * 19 + 7, mz * 31 - 13);
+      if (rnd > 0.45) continue; // ~45% of macro cells hold a mythic landmark
+      const ox = mx * 64 + 16 + Math.floor(hash2(mx, mz + 11) * 32);
+      const oz = mz * 64 + 16 + Math.floor(hash2(mx + 17, mz) * 32);
+      if (Math.hypot(ox, oz) < 88) continue; // don't collide with central sanctuary
+
+      if (Math.abs(ox - (x0 + 8)) > 24 || Math.abs(oz - (z0 + 8)) > 24) continue;
+      const groundY = getTerrainHeight(ox, oz);
+      const biome = getBiomeInfo(ox, oz);
+      const kind = Math.floor(hash2(mx + 5, mz + 9) * 3);
+
+      if (kind === 0) {
+        // Floating Sky Crystal Islet
+        const fy = Math.max(groundY + 26, 72);
+        for (let z = oz - 6; z <= oz + 6; z++) {
+          for (let x = ox - 6; x <= ox + 6; x++) {
+            const d = Math.hypot(x - ox, z - oz);
+            if (d <= 5.5) {
+              const dep = Math.max(1, Math.round((1 - d / 6) * 7));
+              for (let y = fy - dep; y <= fy; y++) {
+                S.set(x, y, z, y === fy ? BLOCK.GRASS : (y === fy - dep ? BLOCK.CRYSTAL : BLOCK.STONE));
+              }
+            }
+          }
+        }
+        S.box(ox, fy + 1, oz, ox, fy + 4, oz, BLOCK.PILLAR);
+        S.set(ox, fy + 5, oz, BLOCK.CRYSTAL);
+      } else if (biome.id === "desert" || kind === 1) {
+        // Ancient Sandstone / Marble Ziggurat Shrine
+        if (groundY < SEA_LEVEL + 1) continue;
+        for (let tier = 0; tier < 5; tier++) {
+          const r = 6 - tier;
+          S.box(ox - r, groundY + tier, oz - r, ox + r, groundY + tier, oz + r, tier === 4 ? BLOCK.GOLD_BLOCK : BLOCK.SAND);
+        }
+        S.set(ox, groundY + 5, oz, BLOCK.SUNSTONE);
+      } else {
+        // Ruined Astral Arch & Mossy Monolith
+        if (groundY < SEA_LEVEL + 1) continue;
+        S.box(ox - 3, groundY, oz - 3, ox + 3, groundY, oz + 3, BLOCK.MOSS_STONE);
+        S.box(ox - 2, groundY + 1, oz, ox - 2, groundY + 6, oz, BLOCK.PILLAR);
+        S.box(ox + 2, groundY + 1, oz, ox + 2, groundY + 6, oz, BLOCK.PILLAR);
+        S.box(ox - 3, groundY + 7, oz, ox + 3, groundY + 7, oz, BLOCK.MARBLE);
+        S.set(ox, groundY + 8, oz, BLOCK.CRYSTAL);
+      }
+    }
+  }
+}
+
+/* Generate trees deterministically on chunk surface */
+function stampTrees(cx, cz, blocks) {
+  const S = createChunkSetter(cx, cz, blocks);
+  const x0 = cx * CHUNK_W, z0 = cz * CHUNK_W;
+
+  // Check tree centers in a padded area so canopies cross chunk seams cleanly!
+  for (let wz = z0 - 3; wz <= z0 + 18; wz++) {
+    for (let wx = x0 - 3; wx <= x0 + 18; wx++) {
+      const distCenter = Math.hypot(wx, wz);
+      if (distCenter < 60) continue; // Keep central sanctuary sculpted
+      const rnd = hash2(wx * 13 + 3, wz * 29 + 7);
+      const biome = getBiomeInfo(wx, wz);
+      let prob = 0;
+      if (biome.id === "mystic") prob = 0.022;
+      else if (biome.id === "plains") prob = 0.008;
+      if (rnd > prob) continue;
+      // Local spacing filter (skip adjacent trees)
+      if (hash2(wx + 1, wz) <= prob || hash2(wx, wz + 1) <= prob) continue;
+
+      const gy = getTerrainHeight(wx, wz);
+      if (gy <= SEA_LEVEL + 1 || gy > 68) continue;
+
+      const isBlossom = biome.id === "mystic" && hash2(wx * 3, wz * 5) > 0.45;
+      const trunkH = 4 + Math.floor(hash2(wx + 7, wz + 2) * 3);
+      const logId  = isBlossom ? BLOCK.DARK_LOG : BLOCK.OAK_LOG;
+      const leafId = isBlossom ? BLOCK.BLOSSOM_LEAVES : BLOCK.OAK_LEAVES;
+
+      for (let y = 1; y <= trunkH; y++) {
+        S.set(wx, gy + y, wz, logId);
+      }
+      for (let dy = trunkH - 1; dy <= trunkH + 2; dy++) {
+        const rad = dy === trunkH + 2 ? 1 : 2;
+        for (let dz = -rad; dz <= rad; dz++) {
+          for (let dx = -rad; dx <= rad; dx++) {
+            if (Math.abs(dx) === rad && Math.abs(dz) === rad && hash3(wx + dx, dy, wz + dz) > 0.45) continue;
+            S.set(wx + dx, gy + dy, wz + dz, leafId, false);
+          }
+        }
+      }
+    }
+  }
+}
+
+function generateChunk(cx, cz) {
+  const blocks = new Uint8Array(CHUNK_W * CHUNK_H * CHUNK_W);
+  const lights = new Uint16Array(CHUNK_W * CHUNK_H * CHUNK_W); // bits 0..3 sky, 4..7 warm, 8..11 cyan
+  const x0 = cx * CHUNK_W;
+  const z0 = cz * CHUNK_W;
+
+  for (let lz = 0; lz < CHUNK_W; lz++) {
+    const wz = z0 + lz;
+    for (let lx = 0; lx < CHUNK_W; lx++) {
+      const wx = x0 + lx;
+      const h = getTerrainHeight(wx, wz);
+      const biome = getBiomeInfo(wx, wz);
+      const dist = Math.hypot(wx, wz);
+
+      blocks[localIndex(lx, 0, lz)] = BLOCK.BEDROCK;
+
+      for (let y = 1; y <= h; y++) {
+        // 3D Perlin Caves underground (preserve central lake floor & crypt)
+        if (y > 2 && y < h - 2 && dist > 36) {
+          const cave = perlin3(wx * 0.055, y * 0.075, wz * 0.055);
+          const cave2 = perlin3(wx * 0.032 + 11.4, y * 0.045, wz * 0.032 - 6.8);
+          if (Math.abs(cave) < 0.08 && Math.abs(cave2) < 0.12) {
+            continue; // Leave air cave
+          }
+        }
+
+        let id = BLOCK.STONE;
+        if (y === h) {
+          if (h <= SEA_LEVEL + 1 && biome.id !== "sanctuary") id = BLOCK.SAND;
+          else if (biome.id === "desert") id = BLOCK.SAND;
+          else if (biome.id === "frost" && h > 44) id = BLOCK.SNOW;
+          else if (h > 62) id = BLOCK.SNOW;
+          else id = BLOCK.GRASS;
+        } else if (y >= h - 3) {
+          id = biome.id === "desert" ? BLOCK.SAND : BLOCK.DIRT;
+        } else if (y < 14 && hash3(wx, y, wz) > 0.985) {
+          id = BLOCK.CRYSTAL; // Rare underground crystal ore!
+        } else if (y < 10 && hash3(wx + 5, y, wz + 5) > 0.988) {
+          id = BLOCK.GOLD_BLOCK;
+        }
+        blocks[localIndex(lx, y, lz)] = id;
+      }
+
+      // Fill water up to SEA_LEVEL
+      if (h < SEA_LEVEL) {
+        for (let y = h + 1; y <= SEA_LEVEL; y++) {
+          blocks[localIndex(lx, y, lz)] = BLOCK.WATER;
+        }
+      }
+    }
+  }
+
+  stampTrees(cx, cz, blocks);
+  stampCentralSanctuary(cx, cz, blocks);
+  stampInfiniteMythicRuins(cx, cz, blocks);
+
+  // Re-apply persisted player block edits
+  const key = chunkKey(cx, cz);
+  const edits = worldEdits.get(key);
+  if (edits) {
+    for (const [idx, bid] of edits.entries()) {
+      blocks[idx] = bid;
+    }
+  }
+
+  const chunk = {
+    cx, cz, key,
+    blocks, lights,
+    opaqueVbo: null, opaqueVao: null, opaqueCount: 0,
+    waterVbo: null,  waterVao: null,  waterCount: 0,
+    dirty: true,
+    lightDirty: true,
+  };
+  chunks.set(key, chunk);
+
+  // Mark adjacent chunks dirty so cross-border faces/AO/lights stitch seamlessly
+  for (const [dx, dz] of [[1,0],[-1,0],[0,1],[0,-1]]) {
+    const nb = chunks.get(chunkKey(cx + dx, cz + dz));
+    if (nb) { nb.dirty = true; nb.lightDirty = true; }
+  }
+  return chunk;
+}
+
+function getBlockWorld(wx, wy, wz) {
+  if (wy < 0) return BLOCK.BEDROCK;
+  if (wy >= CHUNK_H) return BLOCK.AIR;
+  const cx = Math.floor(wx / CHUNK_W);
+  const cz = Math.floor(wz / CHUNK_W);
+  const c = chunks.get(chunkKey(cx, cz));
+  if (!c) return BLOCK.AIR;
+  const lx = wx - cx * CHUNK_W;
+  const lz = wz - cz * CHUNK_W;
+  return c.blocks[localIndex(lx, wy, lz)];
+}
+
+function setBlockWorld(wx, wy, wz, id) {
+  if (wy < 1 || wy >= CHUNK_H) return false;
+  const cx = Math.floor(wx / CHUNK_W);
+  const cz = Math.floor(wz / CHUNK_W);
+  const key = chunkKey(cx, cz);
+  const c = chunks.get(key);
+  if (!c) return false;
+  const lx = wx - cx * CHUNK_W;
+  const lz = wz - cz * CHUNK_W;
+  const idx = localIndex(lx, wy, lz);
+  c.blocks[idx] = id;
+
+  let edits = worldEdits.get(key);
+  if (!edits) { edits = new Map(); worldEdits.set(key, edits); }
+  edits.set(idx, id);
+
+  c.dirty = true;
+  c.lightDirty = true;
+  // Re-light & re-mesh neighbors if near edge or near emissive light radius
+  for (let dz = -1; dz <= 1; dz++) {
+    for (let dx = -1; dx <= 1; dx++) {
+      if (dx === 0 && dz === 0) continue;
+      const nb = chunks.get(chunkKey(cx + dx, cz + dz));
+      if (nb) {
+        if ((dx === -1 && lx <= 2) || (dx === 1 && lx >= 13) || (dz === -1 && lz <= 2) || (dz === 1 && lz >= 13)) {
+          nb.dirty = true;
+        }
+        nb.lightDirty = true;
+      }
+    }
+  }
+  return true;
+}
+
+/* ============================================================================
+ * 5. VOXEL LIGHTING & GREEDY CHUNK MESHER (WITH PER-VERTEX AO & SMOOTH LIGHT)
+ * ========================================================================== */
+function computeChunkLighting(chunk) {
+  const { cx, cz, blocks, lights } = chunk;
+  lights.fill(0);
+
+  // 1) Column-downward skylight + soft overhang lateral blur
+  for (let lz = 0; lz < CHUNK_W; lz++) {
+    for (let lx = 0; lx < CHUNK_W; lx++) {
+      let sky = 15;
+      for (let y = CHUNK_H - 1; y >= 0; y--) {
+        const idx = localIndex(lx, y, lz);
+        const bid = blocks[idx];
+        const meta = BLOCK_META[bid];
+        if (meta.opaque) {
+          sky = 0;
+        } else if (meta.liquid) {
+          sky = Math.max(2, sky - 2);
+        } else if (meta.cutout) {
+          sky = Math.max(4, sky - 1);
+        }
+        lights[idx] = sky;
+      }
+    }
+  }
+
+  // Gather 3x3 neighbor block buffers for fast cross-chunk light propagation
+  const nBlocks = new Array(9);
+  for (let dz = -1; dz <= 1; dz++) {
+    for (let dx = -1; dx <= 1; dx++) {
+      const nb = chunks.get(chunkKey(cx + dx, cz + dz));
+      nBlocks[(dz + 1) * 3 + (dx + 1)] = nb ? nb.blocks : null;
+    }
+  }
+  const getB = (lx, y, lz) => {
+    if (y < 0 || y >= CHUNK_H) return BLOCK.AIR;
+    const ox = lx < 0 ? 0 : lx >= 16 ? 2 : 1;
+    const oz = lz < 0 ? 0 : lz >= 16 ? 2 : 1;
+    const b = nBlocks[oz * 3 + ox];
+    if (!b) return BLOCK.AIR;
+    return b[localIndex((lx + 16) & 15, y, (lz + 16) & 15)];
+  };
+
+  // 2) Propagate skylight horizontally into caves/arches (4 passes fast spread)
+  for (let pass = 0; pass < 4; pass++) {
+    for (let y = 1; y < CHUNK_H - 1; y++) {
+      for (let lz = 0; lz < CHUNK_W; lz++) {
+        for (let lx = 0; lx < CHUNK_W; lx++) {
+          const idx = localIndex(lx, y, lz);
+          if (BLOCK_META[blocks[idx]].opaque) continue;
+          let s = lights[idx] & 15;
+          if (lx > 0) s = Math.max(s, (lights[idx - 1] & 15) - 2);
+          if (lx < 15) s = Math.max(s, (lights[idx + 1] & 15) - 2);
+          if (lz > 0) s = Math.max(s, (lights[idx - 16] & 15) - 2);
+          if (lz < 15) s = Math.max(s, (lights[idx + 16] & 15) - 2);
+          if (y > 1) s = Math.max(s, (lights[idx - 256] & 15) - 1);
+          lights[idx] = (lights[idx] & ~15) | clamp(s, 0, 15);
+        }
+      }
+    }
+  }
+
+  // 3) Emissive warm & cyan blocklight BFS across local + 8-block neighbor margin
+  const queue = [];
+  for (let oz = -8; oz < 24; oz++) {
+    for (let ox = -8; ox < 24; ox++) {
+      for (let y = 1; y < CHUNK_H - 1; y++) {
+        const bid = getB(ox, y, oz);
+        const m = BLOCK_META[bid];
+        if (m.warm > 0 || m.cyan > 0) {
+          queue.push(ox, y, oz, m.warm, m.cyan);
+        }
+      }
+    }
+  }
+
+  // Local padded array for emissive glow [32 x 128 x 32] covering [-8..23]
+  if (queue.length > 0) {
+    const PAD = 8, PW = 32;
+    const wArr = new Uint8Array(PW * CHUNK_H * PW);
+    const cArr = new Uint8Array(PW * CHUNK_H * PW);
+    let qHead = 0;
+    const qx = [], qy = [], qz = [];
+
+    for (let i = 0; i < queue.length; i += 5) {
+      const px = queue[i] + PAD, py = queue[i + 1], pz = queue[i + 2] + PAD;
+      const wv = queue[i + 3], cv = queue[i + 4];
+      const pi = (py * PW + pz) * PW + px;
+      if (wv > wArr[pi] || cv > cArr[pi]) {
+        if (wv > wArr[pi]) wArr[pi] = wv;
+        if (cv > cArr[pi]) cArr[pi] = cv;
+        qx.push(px); qy.push(py); qz.push(pz);
+      }
+    }
+
+    const dirs = [[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1]];
+    while (qHead < qx.length) {
+      const px = qx[qHead], py = qy[qHead], pz = qz[qHead];
+      qHead++;
+      const pi = (py * PW + pz) * PW + px;
+      const nw = wArr[pi] - 1;
+      const nc = cArr[pi] - 1;
+      if (nw <= 0 && nc <= 0) continue;
+
+      for (let d = 0; d < 6; d++) {
+        const nx = px + dirs[d][0], ny = py + dirs[d][1], nz = pz + dirs[d][2];
+        if (nx < 0 || nx >= PW || ny < 1 || ny >= CHUNK_H - 1 || nz < 0 || nz >= PW) continue;
+        const bid = getB(nx - PAD, ny, nz - PAD);
+        if (BLOCK_META[bid].opaque) continue;
+        const ni = (ny * PW + nz) * PW + nx;
+        let push = false;
+        if (nw > wArr[ni]) { wArr[ni] = nw; push = true; }
+        if (nc > cArr[ni]) { cArr[ni] = nc; push = true; }
+        if (push) { qx.push(nx); qy.push(ny); qz.push(nz); }
+      }
+    }
+
+    for (let y = 0; y < CHUNK_H; y++) {
+      for (let lz = 0; lz < CHUNK_W; lz++) {
+        for (let lx = 0; lx < CHUNK_W; lx++) {
+          const pi = (y * PW + (lz + PAD)) * PW + (lx + PAD);
+          const idx = localIndex(lx, y, lz);
+          lights[idx] = (lights[idx] & 15) | (wArr[pi] << 4) | (cArr[pi] << 8);
+        }
+      }
+    }
+  }
+
+  chunk.lightDirty = false;
+}
+
+// Reusable meshing buffers to avoid GC churn
+const meshVertsOpaque = [];
+const meshVertsWater  = [];
+
+function meshChunk(chunk, gl) {
+  if (chunk.lightDirty) computeChunkLighting(chunk);
+  const { cx, cz } = chunk;
+
+  const nBlocks = new Array(9);
+  const nLights = new Array(9);
+  for (let dz = -1; dz <= 1; dz++) {
+    for (let dx = -1; dx <= 1; dx++) {
+      const nb = chunks.get(chunkKey(cx + dx, cz + dz));
+      nBlocks[(dz + 1) * 3 + (dx + 1)] = nb ? nb.blocks : null;
+      nLights[(dz + 1) * 3 + (dx + 1)] = nb ? nb.lights : null;
+    }
+  }
+
+  const getB = (lx, y, lz) => {
+    if (y < 0) return BLOCK.BEDROCK;
+    if (y >= CHUNK_H) return BLOCK.AIR;
+    const ox = lx < 0 ? 0 : lx >= 16 ? 2 : 1;
+    const oz = lz < 0 ? 0 : lz >= 16 ? 2 : 1;
+    const b = nBlocks[oz * 3 + ox];
+    if (!b) return BLOCK.AIR;
+    return b[localIndex((lx + 16) & 15, y, (lz + 16) & 15)];
+  };
+
+  const getL = (lx, y, lz) => {
+    if (y < 0) return 0;
+    if (y >= CHUNK_H) return 15;
+    const ox = lx < 0 ? 0 : lx >= 16 ? 2 : 1;
+    const oz = lz < 0 ? 0 : lz >= 16 ? 2 : 1;
+    const l = nLights[oz * 3 + ox];
+    if (!l) return 15;
+    return l[localIndex((lx + 16) & 15, y, (lz + 16) & 15)];
+  };
+
+  const isOcc = (lx, y, lz) => BLOCK_META[getB(lx, y, lz)].opaque;
+
+  // Compute AO (0..3) and smooth averaged light for a vertex corner on face normal N with tangent shifts
+  function sampleCorner(fx, fy, fz, t1x, t1y, t1z, t2x, t2y, t2z) {
+    const s1 = isOcc(fx + t1x, fy + t1y, fz + t1z) ? 1 : 0;
+    const s2 = isOcc(fx + t2x, fy + t2y, fz + t2z) ? 1 : 0;
+    const cr = isOcc(fx + t1x + t2x, fy + t1y + t2y, fz + t1z + t2z) ? 1 : 0;
+    const ao = (s1 && s2) ? 0 : (3 - (s1 + s2 + cr));
+
+    // Smooth average of sky, warm, cyan across up to 4 open corner neighbors
+    let skySum = 0, warmSum = 0, cyanSum = 0, cnt = 0;
+    const samples = [
+      [fx, fy, fz],
+      [fx + t1x, fy + t1y, fz + t1z],
+      [fx + t2x, fy + t2y, fz + t2z],
+      [fx + t1x + t2x, fy + t1y + t2y, fz + t1z + t2z],
+    ];
+    for (let i = 0; i < 4; i++) {
+      const [sx, sy, sz] = samples[i];
+      if (i > 0 && isOcc(sx, sy, sz)) continue;
+      const lv = getL(sx, sy, sz);
+      skySum  += lv & 15;
+      warmSum += (lv >> 4) & 15;
+      cyanSum += (lv >> 8) & 15;
+      cnt++;
+    }
+    if (cnt === 0) cnt = 1;
+    const sky  = Math.round(skySum / cnt);
+    const warm = Math.round(warmSum / cnt);
+    const cyan = Math.round(cyanSum / cnt);
+    return { ao, packedL: sky | (warm << 4) | (cyan << 8) };
+  }
+
+  meshVertsOpaque.length = 0;
+  meshVertsWater.length  = 0;
+
+  function pushTriVert(arr, x, y, z, u, v, tex, faceDir, ao, packedL) {
+    arr.push(x, y, z, u, v, tex, faceDir * 4 + ao, packedL);
+  }
+
+  function emitQuad(arr, p0, p1, p2, p3, uv0, uv1, uv2, uv3, tex, faceDir, aos, ls) {
+    // Anisotropic AO diagonal flip
+    if (aos[0] + aos[2] > aos[1] + aos[3]) {
+      pushTriVert(arr, p0[0], p0[1], p0[2], uv0[0], uv0[1], tex, faceDir, aos[0], ls[0]);
+      pushTriVert(arr, p1[0], p1[1], p1[2], uv1[0], uv1[1], tex, faceDir, aos[1], ls[1]);
+      pushTriVert(arr, p2[0], p2[1], p2[2], uv2[0], uv2[1], tex, faceDir, aos[2], ls[2]);
+
+      pushTriVert(arr, p0[0], p0[1], p0[2], uv0[0], uv0[1], tex, faceDir, aos[0], ls[0]);
+      pushTriVert(arr, p2[0], p2[1], p2[2], uv2[0], uv2[1], tex, faceDir, aos[2], ls[2]);
+      pushTriVert(arr, p3[0], p3[1], p3[2], uv3[0], uv3[1], tex, faceDir, aos[3], ls[3]);
+    } else {
+      pushTriVert(arr, p1[0], p1[1], p1[2], uv1[0], uv1[1], tex, faceDir, aos[1], ls[1]);
+      pushTriVert(arr, p2[0], p2[1], p2[2], uv2[0], uv2[1], tex, faceDir, aos[2], ls[2]);
+      pushTriVert(arr, p3[0], p3[1], p3[2], uv3[0], uv3[1], tex, faceDir, aos[3], ls[3]);
+
+      pushTriVert(arr, p1[0], p1[1], p1[2], uv1[0], uv1[1], tex, faceDir, aos[1], ls[1]);
+      pushTriVert(arr, p3[0], p3[1], p3[2], uv3[0], uv3[1], tex, faceDir, aos[3], ls[3]);
+      pushTriVert(arr, p0[0], p0[1], p0[2], uv0[0], uv0[1], tex, faceDir, aos[0], ls[0]);
+    }
+  }
+
+  // Greedy meshing per axis & direction
+  // Face definitions matching exact CCW winding verified earlier:
+  // 0:+Y (u=+X, v=+Z), 1:-Y (u=+X, v=+Z), 2:-Z (u=+X, v=+Y), 3:+Z (u=+X, v=+Y), 4:+X (u=+Z, v=+Y), 5:-X (u=+Z, v=+Y)
+  const FACE_SPECS = [
+    { dir: 0, normal: [0, 1, 0],  dLim: CHUNK_H, uLim: 16, vLim: 16 }, // +Y
+    { dir: 1, normal: [0,-1, 0],  dLim: CHUNK_H, uLim: 16, vLim: 16 }, // -Y
+    { dir: 2, normal: [0, 0,-1],  dLim: 16,      uLim: 16, vLim: CHUNK_H }, // -Z
+    { dir: 3, normal: [0, 0, 1],  dLim: 16,      uLim: 16, vLim: CHUNK_H }, // +Z
+    { dir: 4, normal: [1, 0, 0],  dLim: 16,      uLim: 16, vLim: CHUNK_H }, // +X
+    { dir: 5, normal: [-1,0, 0],  dLim: 16,      uLim: 16, vLim: CHUNK_H }, // -X
+  ];
+
+  // Reuse flat mask arrays
+  const maskTex = new Int16Array(16 * CHUNK_H);
+  const maskAO0 = new Uint8Array(16 * CHUNK_H);
+  const maskAO1 = new Uint8Array(16 * CHUNK_H);
+  const maskAO2 = new Uint8Array(16 * CHUNK_H);
+  const maskAO3 = new Uint8Array(16 * CHUNK_H);
+  const maskL0  = new Uint16Array(16 * CHUNK_H);
+  const maskL1  = new Uint16Array(16 * CHUNK_H);
+  const maskL2  = new Uint16Array(16 * CHUNK_H);
+  const maskL3  = new Uint16Array(16 * CHUNK_H);
+
+  for (const spec of FACE_SPECS) {
+    const { dir, normal, dLim, uLim, vLim } = spec;
+    const [nx, ny, nz] = normal;
+
+    for (let d = 0; d < dLim; d++) {
+      // Build 2D mask of visible faces on slice d
+      maskTex.fill(-1);
+      let anyVisible = false;
+
+      for (let v = 0; v < vLim; v++) {
+        for (let u = 0; u < uLim; u++) {
+          let x, y, z;
+          if (dir <= 1)      { x = u; y = d; z = v; }
+          else if (dir <= 3) { x = u; y = v; z = d; }
+          else               { x = d; y = v; z = u; }
+
+          const bid = getB(x, y, z);
+          if (bid === BLOCK.AIR) continue;
+          const meta = BLOCK_META[bid];
+          const nbid = getB(x + nx, y + ny, z + nz);
+          const nmeta = BLOCK_META[nbid];
+
+          let visible = false;
+          if (meta.liquid) {
+            visible = (nbid !== bid && !nmeta.opaque);
+          } else if (meta.cutout) {
+            visible = !nmeta.opaque; // Leaves/glass show all non-opaque borders for rich volume!
+          } else {
+            visible = !nmeta.opaque;
+          }
+          if (!visible) continue;
+
+          const mIdx = v * uLim + u;
+          // Encode water vs opaque via sign/offset: water uses tex + 1000
+          maskTex[mIdx] = meta.tex[dir] + (meta.liquid ? 1000 : 0);
+          anyVisible = true;
+
+          const fx = x + nx, fy = y + ny, fz = z + nz;
+          // Sample 4 corners matching exact p0, p1, p2, p3 of this face
+          let c0, c1, c2, c3;
+          if (dir === 0) { // +Y: p0(0,0), p1(0,H), p2(W,H), p3(W,0) along (X,Z)
+            c0 = sampleCorner(fx, fy, fz, -1, 0, 0,  0, 0,-1);
+            c1 = sampleCorner(fx, fy, fz, -1, 0, 0,  0, 0, 1);
+            c2 = sampleCorner(fx, fy, fz,  1, 0, 0,  0, 0, 1);
+            c3 = sampleCorner(fx, fy, fz,  1, 0, 0,  0, 0,-1);
+          } else if (dir === 1) { // -Y: p0(0,0), p1(W,0), p2(W,H), p3(0,H)
+            c0 = sampleCorner(fx, fy, fz, -1, 0, 0,  0, 0,-1);
+            c1 = sampleCorner(fx, fy, fz,  1, 0, 0,  0, 0,-1);
+            c2 = sampleCorner(fx, fy, fz,  1, 0, 0,  0, 0, 1);
+            c3 = sampleCorner(fx, fy, fz, -1, 0, 0,  0, 0, 1);
+          } else if (dir === 2) { // -Z: p0(0,0), p1(0,H), p2(W,H), p3(W,0) along (X,Y)
+            c0 = sampleCorner(fx, fy, fz, -1, 0, 0,  0,-1, 0);
+            c1 = sampleCorner(fx, fy, fz, -1, 0, 0,  0, 1, 0);
+            c2 = sampleCorner(fx, fy, fz,  1, 0, 0,  0, 1, 0);
+            c3 = sampleCorner(fx, fy, fz,  1, 0, 0,  0,-1, 0);
+          } else if (dir === 3) { // +Z: p0(0,0), p1(W,0), p2(W,H), p3(0,H) along (X,Y)
+            c0 = sampleCorner(fx, fy, fz, -1, 0, 0,  0,-1, 0);
+            c1 = sampleCorner(fx, fy, fz,  1, 0, 0,  0,-1, 0);
+            c2 = sampleCorner(fx, fy, fz,  1, 0, 0,  0, 1, 0);
+            c3 = sampleCorner(fx, fy, fz, -1, 0, 0,  0, 1, 0);
+          } else if (dir === 4) { // +X: p0(0,0), p1(0,H), p2(W,H), p3(W,0) along (Z,Y)
+            c0 = sampleCorner(fx, fy, fz,  0, 0,-1,  0,-1, 0);
+            c1 = sampleCorner(fx, fy, fz,  0, 0,-1,  0, 1, 0);
+            c2 = sampleCorner(fx, fy, fz,  0, 0, 1,  0, 1, 0);
+            c3 = sampleCorner(fx, fy, fz,  0, 0, 1,  0,-1, 0);
+          } else { // -X: p0(0,0), p1(W,0), p2(W,H), p3(0,H) along (Z,Y)
+            c0 = sampleCorner(fx, fy, fz,  0, 0,-1,  0,-1, 0);
+            c1 = sampleCorner(fx, fy, fz,  0, 0, 1,  0,-1, 0);
+            c2 = sampleCorner(fx, fy, fz,  0, 0, 1,  0, 1, 0);
+            c3 = sampleCorner(fx, fy, fz,  0, 0,-1,  0, 1, 0);
+          }
+
+          // For emissive blocks themselves, boost light to max!
+          if (meta.warm > 0 || meta.cyan > 0) {
+            const selfL = 15 | (meta.warm << 4) | (meta.cyan << 8);
+            c0.packedL = c1.packedL = c2.packedL = c3.packedL = selfL;
+            c0.ao = c1.ao = c2.ao = c3.ao = 3;
+          }
+
+          maskAO0[mIdx] = c0.ao; maskAO1[mIdx] = c1.ao; maskAO2[mIdx] = c2.ao; maskAO3[mIdx] = c3.ao;
+          maskL0[mIdx]  = c0.packedL; maskL1[mIdx] = c1.packedL; maskL2[mIdx] = c2.packedL; maskL3[mIdx] = c3.packedL;
+        }
+      }
+
+      if (!anyVisible) continue;
+
+      // Greedy merge across mask
+      for (let v = 0; v < vLim; v++) {
+        for (let u = 0; u < uLim; ) {
+          const i0 = v * uLim + u;
+          const texVal = maskTex[i0];
+          if (texVal < 0) { u++; continue; }
+
+          const ao0 = maskAO0[i0], ao1 = maskAO1[i0], ao2 = maskAO2[i0], ao3 = maskAO3[i0];
+          const l0 = maskL0[i0],   l1 = maskL1[i0],   l2 = maskL2[i0],   l3 = maskL3[i0];
+
+          const same = (idx) => (
+            maskTex[idx] === texVal &&
+            maskAO0[idx] === ao0 && maskAO1[idx] === ao1 && maskAO2[idx] === ao2 && maskAO3[idx] === ao3 &&
+            maskL0[idx]  === l0  && maskL1[idx]  === l1  && maskL2[idx]  === l2  && maskL3[idx]  === l3
+          );
+
+          let w = 1;
+          while (u + w < uLim && same(v * uLim + u + w)) w++;
+
+          let h = 1;
+          outer: while (v + h < vLim) {
+            for (let k = 0; k < w; k++) {
+              if (!same((v + h) * uLim + u + k)) break outer;
+            }
+            h++;
+          }
+
+          // Clear merged area
+          for (let dv = 0; dv < h; dv++) {
+            for (let du = 0; du < w; du++) {
+              maskTex[(v + dv) * uLim + (u + du)] = -1;
+            }
+          }
+
+          const isWater = texVal >= 1000;
+          const texLayer = isWater ? (texVal - 1000) : texVal;
+          const targetArr = isWater ? meshVertsWater : meshVertsOpaque;
+          const aos = [ao0, ao1, ao2, ao3];
+          const ls  = [l0, l1, l2, l3];
+          const waterOffset = (isWater && dir === 0) ? -0.12 : 0.0;
+
+          if (dir === 0) { // +Y
+            const y = d + 1 + waterOffset;
+            emitQuad(targetArr,
+              [u, y, v], [u, y, v + h], [u + w, y, v + h], [u + w, y, v],
+              [0, 0], [0, h], [w, h], [w, 0], texLayer, dir, aos, ls);
+          } else if (dir === 1) { // -Y
+            const y = d;
+            emitQuad(targetArr,
+              [u, y, v], [u + w, y, v], [u + w, y, v + h], [u, y, v + h],
+              [0, 0], [w, 0], [w, h], [0, h], texLayer, dir, aos, ls);
+          } else if (dir === 2) { // -Z
+            const z = d;
+            emitQuad(targetArr,
+              [u, v, z], [u, v + h, z], [u + w, v + h, z], [u + w, v, z],
+              [w, h], [w, 0], [0, 0], [0, h], texLayer, dir, aos, ls);
+          } else if (dir === 3) { // +Z
+            const z = d + 1;
+            emitQuad(targetArr,
+              [u, v, z], [u + w, v, z], [u + w, v + h, z], [u, v + h, z],
+              [0, h], [w, h], [w, 0], [0, 0], texLayer, dir, aos, ls);
+          } else if (dir === 4) { // +X
+            const x = d + 1;
+            emitQuad(targetArr,
+              [x, v, u], [x, v + h, u], [x, v + h, u + w], [x, v, u + w],
+              [w, h], [w, 0], [0, 0], [0, h], texLayer, dir, aos, ls);
+          } else { // -X
+            const x = d;
+            emitQuad(targetArr,
+              [x, v, u], [x, v, u + w], [x, v + h, u + w], [x, v + h, u],
+              [0, h], [w, h], [w, 0], [0, 0], texLayer, dir, aos, ls);
+          }
+
+          u += w;
+        }
+      }
+    }
+  }
+
+  // Upload to GPU buffers if gl is available
+  if (gl) {
+    uploadMeshBuffer(gl, chunk, "opaque", meshVertsOpaque);
+    uploadMeshBuffer(gl, chunk, "water",  meshVertsWater);
+  }
+  chunk.dirty = false;
+}
+
+function uploadMeshBuffer(gl, chunk, kind, floatArrayData) {
+  const vboKey = kind === "opaque" ? "opaqueVbo" : "waterVbo";
+  const vaoKey = kind === "opaque" ? "opaqueVao" : "waterVao";
+  const cntKey = kind === "opaque" ? "opaqueCount" : "waterCount";
+
+  if (floatArrayData.length === 0) {
+    chunk[cntKey] = 0;
+    return;
+  }
+  if (!chunk[vaoKey]) {
+    chunk[vaoKey] = gl.createVertexArray();
+    chunk[vboKey] = gl.createBuffer();
+    gl.bindVertexArray(chunk[vaoKey]);
+    gl.bindBuffer(gl.ARRAY_BUFFER, chunk[vboKey]);
+    const stride = 8 * 4;
+    gl.enableVertexAttribArray(0);
+    gl.vertexAttribPointer(0, 3, gl.FLOAT, false, stride, 0);  // xyz
+    gl.enableVertexAttribArray(1);
+    gl.vertexAttribPointer(1, 2, gl.FLOAT, false, stride, 12); // uv
+    gl.enableVertexAttribArray(2);
+    gl.vertexAttribPointer(2, 3, gl.FLOAT, false, stride, 20); // texLayer, faceAO, packedLight
+    gl.bindVertexArray(null);
+  }
+  gl.bindBuffer(gl.ARRAY_BUFFER, chunk[vboKey]);
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(floatArrayData), gl.STATIC_DRAW);
+  chunk[cntKey] = floatArrayData.length / 8;
+}
+
+function disposeChunk(gl, chunk) {
+  if (gl) {
+    if (chunk.opaqueVbo) gl.deleteBuffer(chunk.opaqueVbo);
+    if (chunk.opaqueVao) gl.deleteVertexArray(chunk.opaqueVao);
+    if (chunk.waterVbo)  gl.deleteBuffer(chunk.waterVbo);
+    if (chunk.waterVao)  gl.deleteVertexArray(chunk.waterVao);
+  }
+  chunks.delete(chunk.key);
+}
+
+/* ============================================================================
+ * 6. MATRIX MATH & DDA RAYCASTING & PLAYER PHYSICS
+ * ========================================================================== */
+function mat4Perspective(fovRad, aspect, near, far) {
+  const f = 1.0 / Math.tan(fovRad * 0.5);
+  const nf = 1 / (near - far);
+  return new Float32Array([
+    f / aspect, 0, 0, 0,
+    0, f, 0, 0,
+    0, 0, (far + near) * nf, -1,
+    0, 0, 2 * far * near * nf, 0,
+  ]);
+}
+
+function mat4Multiply(a, b) {
+  const out = new Float32Array(16);
+  for (let c = 0; c < 4; c++) {
+    for (let r = 0; r < 4; r++) {
+      out[c * 4 + r] =
+        a[0 * 4 + r] * b[c * 4 + 0] +
+        a[1 * 4 + r] * b[c * 4 + 1] +
+        a[2 * 4 + r] * b[c * 4 + 2] +
+        a[3 * 4 + r] * b[c * 4 + 3];
+    }
+  }
+  return out;
+}
+
+function mat4ViewFromYawPitch(px, py, pz, yaw, pitch) {
+  // Forward vector: yaw=0 -> -Z, yaw=+PI/2 -> +X
+  const cy = Math.cos(yaw), sy = Math.sin(yaw);
+  const cp = Math.cos(pitch), sp = Math.sin(pitch);
+  const fx = sy * cp, fy = sp, fz = -cy * cp;
+  // Right = normalize(forward x up(0,1,0)) = (cy, 0, sy)
+  const rx = cy, ry = 0, rz = sy;
+  // Camera Up = right x forward
+  const ux = ry * fz - rz * fy;
+  const uy = rz * fx - rx * fz;
+  const uz = rx * fy - ry * fx;
+
+  return new Float32Array([
+    rx, ux, -fx, 0,
+    ry, uy, -fy, 0,
+    rz, uz, -fz, 0,
+    -(rx * px + ry * py + rz * pz),
+    -(ux * px + uy * py + uz * pz),
+    fx * px + fy * py + fz * pz,
+    1,
+  ]);
+}
+
+// Fast 3D Voxel DDA Raycast (Amanatides & Woo)
+function raycastVoxel(ox, oy, oz, dx, dy, dz, maxDist = 6.8) {
+  let vx = Math.floor(ox), vy = Math.floor(oy), vz = Math.floor(oz);
+  const stepX = dx > 0 ? 1 : -1;
+  const stepY = dy > 0 ? 1 : -1;
+  const stepZ = dz > 0 ? 1 : -1;
+
+  const tDeltaX = dx !== 0 ? Math.abs(1 / dx) : 1e9;
+  const tDeltaY = dy !== 0 ? Math.abs(1 / dy) : 1e9;
+  const tDeltaZ = dz !== 0 ? Math.abs(1 / dz) : 1e9;
+
+  let tMaxX = dx !== 0 ? ((dx > 0 ? (vx + 1 - ox) : (ox - vx)) * tDeltaX) : 1e9;
+  let tMaxY = dy !== 0 ? ((dy > 0 ? (vy + 1 - oy) : (oy - vy)) * tDeltaY) : 1e9;
+  let tMaxZ = dz !== 0 ? ((dz > 0 ? (vz + 1 - oz) : (oz - vz)) * tDeltaZ) : 1e9;
+
+  let dist = 0;
+  let nx = 0, ny = 0, nz = 0;
+
+  for (let i = 0; i < 64; i++) {
+    if (dist > maxDist) return null;
+    const bid = getBlockWorld(vx, vy, vz);
+    if (bid !== BLOCK.AIR && BLOCK_META[bid].solid) {
+      return { x: vx, y: vy, z: vz, nx, ny, nz, blockId: bid, dist };
+    }
+    if (tMaxX < tMaxY) {
+      if (tMaxX < tMaxZ) {
+        dist = tMaxX; tMaxX += tDeltaX; vx += stepX; nx = -stepX; ny = 0; nz = 0;
+      } else {
+        dist = tMaxZ; tMaxZ += tDeltaZ; vz += stepZ; nx = 0; ny = 0; nz = -stepZ;
+      }
+    } else {
+      if (tMaxY < tMaxZ) {
+        dist = tMaxY; tMaxY += tDeltaY; vy += stepY; nx = 0; ny = -stepY; nz = 0;
+      } else {
+        dist = tMaxZ; tMaxZ += tDeltaZ; vz += stepZ; nx = 0; ny = 0; nz = -stepZ;
+      }
+    }
+  }
+  return null;
+}
+
+const player = {
+  x: 0.5, y: 33.5, z: 48.5,
+  vx: 0, vy: 0, vz: 0,
+  yaw: 0.0, pitch: 0.14,
+  onGround: false,
+  inWater: false,
+  eyeUnderwater: false,
+  flying: false,
+  bobPhase: 0,
+  bobAmount: 0,
+  swingTime: 0,
+  width: 0.6,
+  height: 1.8,
+  eyeHeight: 1.62,
+};
+
+function playerCollidesAt(px, py, pz) {
+  const hw = player.width * 0.5;
+  const minX = Math.floor(px - hw);
+  const maxX = Math.floor(px + hw);
+  const minY = Math.floor(py);
+  const maxY = Math.floor(py + player.height - 0.001);
+  const minZ = Math.floor(pz - hw);
+  const maxZ = Math.floor(pz + hw);
+
+  for (let y = minY; y <= maxY; y++) {
+    for (let z = minZ; z <= maxZ; z++) {
+      for (let x = minX; x <= maxX; x++) {
+        if (BLOCK_META[getBlockWorld(x, y, z)].solid) return true;
+      }
+    }
+  }
+  return false;
+}
+
+function blockOverlapsPlayer(bx, by, bz) {
+  const hw = player.width * 0.5;
+  return (
+    bx + 1 > player.x - hw && bx < player.x + hw &&
+    by + 1 > player.y      && by < player.y + player.height &&
+    bz + 1 > player.z - hw && bz < player.z + hw
+  );
+}
+
+/* ============================================================================
+ * 7. PROCEDURAL WEB AUDIO SYNTHESIS
+ * ========================================================================== */
+let audioCtx = null;
+let soundEnabled = true;
+
+function ensureAudio() {
+  if (!audioCtx && soundEnabled) {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (AC) audioCtx = new AC();
+  }
+  if (audioCtx && audioCtx.state === "suspended") audioCtx.resume();
+}
+
+function playSound(type, isBreak = false) {
+  if (!soundEnabled || !audioCtx) return;
+  try {
+    const now = audioCtx.currentTime;
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    if (type === "crystal") {
+      osc.type = "sine";
+      const base = isBreak ? 760 : 940;
+      osc.frequency.setValueAtTime(base + Math.random() * 140, now);
+      osc.frequency.exponentialRampToValueAtTime(base * 1.35, now + 0.16);
+      gain.gain.setValueAtTime(0.08, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
+      osc.connect(gain); gain.connect(audioCtx.destination);
+      osc.start(now); osc.stop(now + 0.23);
+    } else {
+      osc.type = type === "wood" ? "triangle" : "square";
+      const freqMap = { grass: 140, sand: 185, wood: 210, stone: 115, glass: 520, water: 260 };
+      const f = (freqMap[type] || 150) * (isBreak ? 0.85 : 1.15) * (0.92 + Math.random() * 0.16);
+      osc.frequency.setValueAtTime(f, now);
+      osc.frequency.exponentialRampToValueAtTime(f * 0.45, now + 0.08);
+      gain.gain.setValueAtTime(type === "step" ? 0.025 : 0.065, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
+      osc.connect(gain); gain.connect(audioCtx.destination);
+      osc.start(now); osc.stop(now + 0.1);
+    }
+  } catch (_) {}
+}
+
+/* ============================================================================
+ * 8. WEBGL2 SHADERS & RENDERING PIPELINE
+ * ========================================================================== */
+const canvas = document.getElementById("game-canvas");
+const gl = canvas.getContext("webgl2", { antialias: false, alpha: false, powerPreference: "high-performance" });
+
+if (!gl) {
+  document.getElementById("webgl-error").style.display = "flex";
+}
+
+function compileShader(type, src) {
+  const s = gl.createShader(type);
+  gl.shaderSource(s, src);
+  gl.compileShader(s);
+  if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) {
+    console.error(gl.getShaderInfoLog(s));
+    throw new Error("Shader compile error");
+  }
+  return s;
+}
+
+function createProgram(vsSrc, fsSrc) {
+  const p = gl.createProgram();
+  gl.attachShader(p, compileShader(gl.VERTEX_SHADER, vsSrc));
+  gl.attachShader(p, compileShader(gl.FRAGMENT_SHADER, fsSrc));
+  gl.linkProgram(p);
+  if (!gl.getProgramParameter(p, gl.LINK_STATUS)) {
+    console.error(gl.getProgramInfoLog(p));
+    throw new Error("Program link error");
+  }
+  return p;
+}
+
+// Sky Dome Shader (Sun, Moon, Twinkling Stars, Procedural Drifting Clouds)
+const SKY_VS = `#version 300 es
+out vec2 vNDC;
+void main() {
+  vec2 pos[3] = vec2[3](vec2(-1.0, -1.0), vec2(3.0, -1.0), vec2(-1.0, 3.0));
+  vNDC = pos[gl_VertexID];
+  gl_Position = vec4(vNDC, 0.9999, 1.0);
+}`;
+
+const SKY_FS = `#version 300 es
+precision highp float;
+in vec2 vNDC;
+out vec4 outColor;
+
+uniform mat4 uInvProjView;
+uniform vec3 uCamPos;
+uniform vec3 uSunDir;
+uniform vec3 uSkyZenith;
+uniform vec3 uSkyHorizon;
+uniform float uNightFactor;
+uniform float uTime;
+
+float hash21(vec2 p) {
+  p = fract(p * vec2(123.34, 456.21));
+  p += dot(p, p + 45.32);
+  return fract(p.x * p.y);
+}
+
+float vnoise(vec2 p) {
+  vec2 i = floor(p), f = fract(p);
+  f = f * f * (3.0 - 2.0 * f);
+  return mix(
+    mix(hash21(i), hash21(i + vec2(1,0)), f.x),
+    mix(hash21(i + vec2(0,1)), hash21(i + vec2(1,1)), f.x),
+    f.y
+  );
+}
+
+void main() {
+  vec4 nearP = uInvProjView * vec4(vNDC, -1.0, 1.0);
+  vec4 farP  = uInvProjView * vec4(vNDC,  1.0, 1.0);
+  vec3 dir   = normalize(farP.xyz / farP.w - nearP.xyz / nearP.w);
+
+  float h = clamp(dir.y, 0.0, 1.0);
+  vec3 col = mix(uSkyHorizon, uSkyZenith, pow(h, 0.58));
+
+  // Sun & glow
+  float sunCos = dot(dir, normalize(uSunDir));
+  float sunDisc = smoothstep(0.9965, 0.9982, sunCos);
+  float sunHalo = pow(max(0.0, sunCos), 12.0) * 0.45 * (1.0 - uNightFactor * 0.85);
+  col += vec3(1.0, 0.82, 0.48) * sunHalo;
+  col = mix(col, vec3(1.0, 0.97, 0.86), sunDisc * (1.0 - uNightFactor * 0.8));
+
+  // Astral Moon & Starfield
+  float moonCos = dot(dir, normalize(-uSunDir));
+  float moonDisc = smoothstep(0.997, 0.9985, moonCos);
+  col = mix(col, vec3(0.84, 0.93, 1.0), moonDisc * uNightFactor);
+
+  if (uNightFactor > 0.05 && dir.y > 0.02) {
+    vec2 starUV = floor(dir.xz / (dir.y + 0.35) * 140.0);
+    float s = hash21(starUV);
+    if (s > 0.986) {
+      float twinkle = 0.65 + 0.35 * sin(uTime * 3.0 + s * 62.8);
+      col += vec3(0.75, 0.88, 1.0) * twinkle * uNightFactor * smoothstep(0.02, 0.25, dir.y);
+    }
+  }
+
+  // Procedural Voxel Cloud Layer at y = 114
+  if (dir.y > 0.04) {
+    float tCloud = (114.0 - uCamPos.y) / dir.y;
+    if (tCloud > 0.0 && tCloud < 900.0) {
+      vec2 cp = (uCamPos.xz + dir.xz * tCloud) * 0.022 + vec2(uTime * 0.06, uTime * 0.02);
+      float c1 = vnoise(floor(cp * 4.0) * 0.25);
+      float c2 = vnoise(floor(cp * 8.0) * 0.125);
+      float cVal = c1 * 0.65 + c2 * 0.35;
+      float cloudMask = smoothstep(0.57, 0.70, cVal) * smoothstep(0.04, 0.22, dir.y);
+      vec3 cloudCol = mix(vec3(0.98, 0.97, 1.0), vec3(0.24, 0.28, 0.45), uNightFactor);
+      col = mix(col, cloudCol, cloudMask * 0.72);
+    }
+  }
+
+  outColor = vec4(col, 1.0);
+}`;
+
+// World Opaque & Cutout Voxel Shader
+const WORLD_VS = `#version 300 es
+layout(location = 0) in vec3 aPos;
+layout(location = 1) in vec2 aUV;
+layout(location = 2) in vec3 aInfo; // x: texLayer, y: faceDir*4 + ao, z: packedLight
+
+uniform mat4 uProjView;
+uniform vec3 uChunkOffset;
+uniform vec3 uCamPos;
+
+out vec2 vUV;
+out float vTexLayer;
+out float vShadeAO;
+out vec3 vLights;
+out float vDist;
+
+const float FACE_SHADE[6] = float[6](1.0, 0.56, 0.80, 0.80, 0.90, 0.72);
+const float AO_CURVE[4]   = float[4](0.46, 0.66, 0.84, 1.0);
+
+void main() {
+  vec3 worldPos = aPos + uChunkOffset;
+  gl_Position = uProjView * vec4(worldPos, 1.0);
+  vUV = aUV;
+  vTexLayer = aInfo.x;
+
+  int fa = int(aInfo.y + 0.5);
+  int faceDir = fa >> 2;
+  int aoIdx   = fa & 3;
+  vShadeAO = FACE_SHADE[faceDir] * AO_CURVE[aoIdx];
+
+  int pl = int(aInfo.z + 0.5);
+  vLights = vec3(
+    float(pl & 15) / 15.0,
+    float((pl >> 4) & 15) / 15.0,
+    float((pl >> 8) & 15) / 15.0
+  );
+  vDist = length(worldPos - uCamPos);
+}`;
+
+const WORLD_FS = `#version 300 es
+precision highp float;
+precision highp sampler2DArray;
+
+uniform sampler2DArray uTexArray;
+uniform vec3 uSunColor;
+uniform vec3 uAmbientColor;
+uniform vec3 uFogColor;
+uniform float uFogStart;
+uniform float uFogEnd;
+uniform float uTime;
+
+in vec2 vUV;
+in float vTexLayer;
+in float vShadeAO;
+in vec3 vLights;
+in float vDist;
+
+out vec4 outColor;
+
+void main() {
+  vec4 texel = texture(uTexArray, vec3(vUV, vTexLayer));
+  if (texel.a < 0.35) discard;
+
+  vec3 skyLight  = uAmbientColor + uSunColor * vLights.x;
+  float pulse    = 0.92 + 0.08 * sin(uTime * 2.6 + vTexLayer);
+  vec3 warmGlow  = vec3(1.05, 0.68, 0.25) * pow(vLights.y, 1.35) * 1.15 * pulse;
+  vec3 cyanGlow  = vec3(0.22, 0.92, 1.05) * pow(vLights.z, 1.35) * 1.10 * pulse;
+
+  vec3 totalLight = min(vec3(1.35), skyLight * vShadeAO + warmGlow + cyanGlow);
+  vec3 litCol = texel.rgb * totalLight;
+
+  float fogFactor = clamp((vDist - uFogStart) / (uFogEnd - uFogStart), 0.0, 1.0);
+  fogFactor = fogFactor * fogFactor;
+  outColor = vec4(mix(litCol, uFogColor, fogFactor), 1.0);
+}`;
+
+// Animated Translucent Water Shader
+const WATER_VS = `#version 300 es
+layout(location = 0) in vec3 aPos;
+layout(location = 1) in vec2 aUV;
+layout(location = 2) in vec3 aInfo;
+
+uniform mat4 uProjView;
+uniform vec3 uChunkOffset;
+uniform vec3 uCamPos;
+uniform float uTime;
+
+out vec2 vUV;
+out vec3 vLights;
+out float vDist;
+out vec3 vWorldPos;
+
+void main() {
+  vec3 wp = aPos + uChunkOffset;
+  // Gentle sine ripple on water surface
+  wp.y += sin(wp.x * 1.1 + uTime * 2.3) * 0.03 + cos(wp.z * 1.2 + uTime * 1.9) * 0.03;
+  gl_Position = uProjView * vec4(wp, 1.0);
+  vWorldPos = wp;
+  vUV = aUV + vec2(uTime * 0.08, uTime * 0.05);
+
+  int pl = int(aInfo.z + 0.5);
+  vLights = vec3(float(pl & 15) / 15.0, float((pl >> 4) & 15) / 15.0, float((pl >> 8) & 15) / 15.0);
+  vDist = length(wp - uCamPos);
+}`;
+
+const WATER_FS = `#version 300 es
+precision highp float;
+precision highp sampler2DArray;
+
+uniform sampler2DArray uTexArray;
+uniform vec3 uSunColor;
+uniform vec3 uAmbientColor;
+uniform vec3 uFogColor;
+uniform vec3 uCamPos;
+uniform float uFogStart;
+uniform float uFogEnd;
+
+in vec2 vUV;
+in vec3 vLights;
+in float vDist;
+in vec3 vWorldPos;
+
+out vec4 outColor;
+
+void main() {
+  vec4 texel = texture(uTexArray, vec3(vUV, ${TEX.WATER}.0));
+  vec3 skyLight = uAmbientColor + uSunColor * vLights.x;
+  vec3 glow = vec3(1.0, 0.7, 0.3) * vLights.y * 0.6 + vec3(0.25, 0.9, 1.0) * vLights.z * 0.75;
+  vec3 viewDir = normalize(uCamPos - vWorldPos);
+  float fresnel = pow(1.0 - clamp(abs(viewDir.y), 0.0, 1.0), 3.0);
+
+  vec3 col = mix(texel.rgb * (skyLight + glow), uFogColor * 1.08, fresnel * 0.55);
+  float fogFactor = clamp((vDist - uFogStart) / (uFogEnd - uFogStart), 0.0, 1.0);
+  fogFactor = fogFactor * fogFactor;
+  outColor = vec4(mix(col, uFogColor, fogFactor), mix(0.68, 0.88, fresnel));
+}`;
+
+// Simple Line / Cube Shader (Target Highlight, Held Block & Particles)
+const LINE_VS = `#version 300 es
+layout(location = 0) in vec3 aPos;
+uniform mat4 uMVP;
+void main() { gl_Position = uMVP * vec4(aPos, 1.0); }`;
+const LINE_FS = `#version 300 es
+precision mediump float;
+uniform vec4 uColor;
+out vec4 outColor;
+void main() { outColor = uColor; }`;
+
+// Held Block & Particle Textured Cube Shader
+const CUBE_VS = `#version 300 es
+layout(location = 0) in vec3 aPos;
+layout(location = 1) in vec2 aUV;
+layout(location = 2) in float aFaceIdx;
+uniform mat4 uMVP;
+uniform float uTexIds[6];
+out vec2 vUV;
+out float vTex;
+out float vShade;
+const float SHADE[6] = float[6](1.0, 0.58, 0.82, 0.82, 0.92, 0.72);
+void main() {
+  gl_Position = uMVP * vec4(aPos, 1.0);
+  vUV = aUV;
+  int f = int(aFaceIdx + 0.5);
+  vTex = uTexIds[f];
+  vShade = SHADE[f];
+}`;
+const CUBE_FS = `#version 300 es
+precision highp float;
+precision highp sampler2DArray;
+uniform sampler2DArray uTexArray;
+uniform vec3 uTint;
+in vec2 vUV;
+in float vTex;
+in float vShade;
+out vec4 outColor;
+void main() {
+  vec4 t = texture(uTexArray, vec3(vUV, vTex));
+  if (t.a < 0.35) discard;
+  outColor = vec4(t.rgb * vShade * uTint, 1.0);
+}`;
+
+let progSky, progWorld, progWater, progLine, progCube;
+let texArrayGL, skyVAO, boxLineVAO, unitCubeVAO;
+
+function initGLResources() {
+  generateAllTextures();
+
+  progSky   = createProgram(SKY_VS, SKY_FS);
+  progWorld = createProgram(WORLD_VS, WORLD_FS);
+  progWater = createProgram(WATER_VS, WATER_FS);
+  progLine  = createProgram(LINE_VS, LINE_FS);
+  progCube  = createProgram(CUBE_VS, CUBE_FS);
+
+  // Create TEXTURE_2D_ARRAY
+  texArrayGL = gl.createTexture();
+  gl.bindTexture(gl.TEXTURE_2D_ARRAY, texArrayGL);
+  gl.texImage3D(gl.TEXTURE_2D_ARRAY, 0, gl.RGBA8, 16, 16, NUM_TEXTURES, 0, gl.RGBA, gl.UNSIGNED_BYTE, texDataStack);
+  gl.generateMipmap(gl.TEXTURE_2D_ARRAY);
+  gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MIN_FILTER, gl.NEAREST_MIPMAP_LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+  gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_WRAP_S, gl.REPEAT);
+  gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_WRAP_T, gl.REPEAT);
+
+  skyVAO = gl.createVertexArray();
+
+  // Wireframe highlight box [0..1]^3
+  const e = 0.004;
+  const a = -e, b = 1 + e;
+  const lines = new Float32Array([
+    a,a,a, b,a,a,  b,a,a, b,a,b,  b,a,b, a,a,b,  a,a,b, a,a,a,
+    a,b,a, b,b,a,  b,b,a, b,b,b,  b,b,b, a,b,b,  a,b,b, a,b,a,
+    a,a,a, a,b,a,  b,a,a, b,b,a,  b,a,b, b,b,b,  a,a,b, a,b,b,
+  ]);
+  boxLineVAO = gl.createVertexArray();
+  gl.bindVertexArray(boxLineVAO);
+  const lb = gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER, lb);
+  gl.bufferData(gl.ARRAY_BUFFER, lines, gl.STATIC_DRAW);
+  gl.enableVertexAttribArray(0);
+  gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, 0);
+
+  // Unit Cube for held block & break particles (centered at origin [-0.5..0.5])
+  const cubeVerts = new Float32Array([
+    // +Y (0)
+    -0.5, 0.5,-0.5, 0,0, 0,  -0.5, 0.5, 0.5, 0,1, 0,   0.5, 0.5, 0.5, 1,1, 0,
+    -0.5, 0.5,-0.5, 0,0, 0,   0.5, 0.5, 0.5, 1,1, 0,   0.5, 0.5,-0.5, 1,0, 0,
+    // -Y (1)
+    -0.5,-0.5,-0.5, 0,0, 1,   0.5,-0.5,-0.5, 1,0, 1,   0.5,-0.5, 0.5, 1,1, 1,
+    -0.5,-0.5,-0.5, 0,0, 1,   0.5,-0.5, 0.5, 1,1, 1,  -0.5,-0.5, 0.5, 0,1, 1,
+    // -Z (2)
+    -0.5,-0.5,-0.5, 1,1, 2,  -0.5, 0.5,-0.5, 1,0, 2,   0.5, 0.5,-0.5, 0,0, 2,
+    -0.5,-0.5,-0.5, 1,1, 2,   0.5, 0.5,-0.5, 0,0, 2,   0.5,-0.5,-0.5, 0,1, 2,
+    // +Z (3)
+    -0.5,-0.5, 0.5, 0,1, 3,   0.5,-0.5, 0.5, 1,1, 3,   0.5, 0.5, 0.5, 1,0, 3,
+    -0.5,-0.5, 0.5, 0,1, 3,   0.5, 0.5, 0.5, 1,0, 3,  -0.5, 0.5, 0.5, 0,0, 3,
+    // +X (4)
+     0.5,-0.5,-0.5, 1,1, 4,   0.5, 0.5,-0.5, 1,0, 4,   0.5, 0.5, 0.5, 0,0, 4,
+     0.5,-0.5,-0.5, 1,1, 4,   0.5, 0.5, 0.5, 0,0, 4,   0.5,-0.5, 0.5, 0,1, 4,
+    // -X (5)
+    -0.5,-0.5,-0.5, 0,1, 5,  -0.5,-0.5, 0.5, 1,1, 5,  -0.5, 0.5, 0.5, 1,0, 5,
+    -0.5,-0.5,-0.5, 0,1, 5,  -0.5, 0.5, 0.5, 1,0, 5,  -0.5, 0.5,-0.5, 0,0, 5,
+  ]);
+  unitCubeVAO = gl.createVertexArray();
+  gl.bindVertexArray(unitCubeVAO);
+  const cb = gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER, cb);
+  gl.bufferData(gl.ARRAY_BUFFER, cubeVerts, gl.STATIC_DRAW);
+  gl.enableVertexAttribArray(0);
+  gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 24, 0);
+  gl.enableVertexAttribArray(1);
+  gl.vertexAttribPointer(1, 2, gl.FLOAT, false, 24, 12);
+  gl.enableVertexAttribArray(2);
+  gl.vertexAttribPointer(2, 1, gl.FLOAT, false, 24, 20);
+  gl.bindVertexArray(null);
+}
+
+/* ============================================================================
+ * 9. BLOCK BREAK PARTICLES & MATRIX HELPERS
+ * ========================================================================== */
+const particles = [];
+function spawnBlockParticles(bx, by, bz, blockId) {
+  for (let i = 0; i < 12; i++) {
+    particles.push({
+      x: bx + 0.15 + Math.random() * 0.7,
+      y: by + 0.15 + Math.random() * 0.7,
+      z: bz + 0.15 + Math.random() * 0.7,
+      vx: (Math.random() - 0.5) * 4.5,
+      vy: 1.5 + Math.random() * 3.5,
+      vz: (Math.random() - 0.5) * 4.5,
+      size: 0.11 + Math.random() * 0.08,
+      life: 0.45 + Math.random() * 0.35,
+      blockId,
+    });
+  }
+}
+
+function updateParticles(dt) {
+  for (let i = particles.length - 1; i >= 0; i--) {
+    const p = particles[i];
+    p.life -= dt;
+    if (p.life <= 0) { particles.splice(i, 1); continue; }
+    p.vy -= 18 * dt;
+    p.x += p.vx * dt;
+    p.y += p.vy * dt;
+    p.z += p.vz * dt;
+    if (BLOCK_META[getBlockWorld(Math.floor(p.x), Math.floor(p.y), Math.floor(p.z))].solid) {
+      p.y -= p.vy * dt;
+      p.vy *= -0.35;
+      p.vx *= 0.6;
+      p.vz *= 0.6;
+    }
+  }
+}
+
+function mat4Inv4(m) {
+  const out = new Float32Array(16);
+  const m00 = m[0], m01 = m[1], m02 = m[2], m03 = m[3];
+  const m10 = m[4], m11 = m[5], m12 = m[6], m13 = m[7];
+  const m20 = m[8], m21 = m[9], m22 = m[10], m23 = m[11];
+  const m30 = m[12], m31 = m[13], m32 = m[14], m33 = m[15];
+
+  const b00 = m00 * m11 - m01 * m10, b01 = m00 * m12 - m02 * m10;
+  const b02 = m00 * m13 - m03 * m10, b03 = m01 * m12 - m02 * m11;
+  const b04 = m01 * m13 - m03 * m11, b05 = m02 * m13 - m03 * m12;
+  const b06 = m20 * m31 - m21 * m30, b07 = m20 * m32 - m22 * m30;
+  const b08 = m20 * m33 - m23 * m30, b09 = m21 * m32 - m22 * m31;
+  const b10 = m21 * m33 - m23 * m31, b11 = m22 * m33 - m23 * m32;
+
+  let det = b00 * b11 - b01 * b10 + b02 * b09 + b03 * b08 - b04 * b07 + b05 * b06;
+  if (!det) return out;
+  det = 1.0 / det;
+
+  out[0]  = (m11 * b11 - m12 * b10 + m13 * b09) * det;
+  out[1]  = (m02 * b10 - m01 * b11 - m03 * b09) * det;
+  out[2]  = (m31 * b05 - m32 * b04 + m33 * b03) * det;
+  out[3]  = (m22 * b04 - m21 * b05 - m23 * b03) * det;
+  out[4]  = (m12 * b08 - m10 * b11 - m13 * b07) * det;
+  out[5]  = (m00 * b11 - m02 * b08 + m03 * b07) * det;
+  out[6]  = (m32 * b02 - m30 * b05 - m33 * b01) * det;
+  out[7]  = (m20 * b05 - m22 * b02 + m23 * b01) * det;
+  out[8]  = (m10 * b10 - m11 * b08 + m13 * b06) * det;
+  out[9]  = (m01 * b08 - m00 * b10 - m03 * b06) * det;
+  out[10] = (m30 * b04 - m31 * b02 + m33 * b00) * det;
+  out[11] = (m21 * b02 - m20 * b04 - m23 * b00) * det;
+  out[12] = (m11 * b07 - m10 * b09 - m12 * b06) * det;
+  out[13] = (m00 * b09 - m01 * b07 + m02 * b06) * det;
+  out[14] = (m31 * b01 - m30 * b03 - m32 * b00) * det;
+  out[15] = (m20 * b03 - m21 * b01 + m22 * b00) * det;
+  return out;
+}
+
+function mat4TranslateScale(tx, ty, tz, sx, sy, sz) {
+  return new Float32Array([
+    sx, 0,  0,  0,
+    0,  sy, 0,  0,
+    0,  0,  sz, 0,
+    tx, ty, tz, 1,
+  ]);
+}
+
+/* ============================================================================
+ * 10. GAME STATE, INPUT, UI & MAIN LOOP
+ * ========================================================================== */
+let renderRadius = 6;
+let mouseSens = 1.0;
+let timeOfDay = 0.44; // 0.25 dawn, 0.50 noon, 0.75 dusk, 0.95 midnight
+let autoTimeCycle = true;
+let hudHidden = false;
+let menuOpen = true;
+let codexOpen = false;
+let pointerLocked = false;
+let dragging = false;
+let lastDragX = 0, lastDragY = 0;
+
+const keys = new Set();
+let lastSpaceTime = 0;
+let stepAccum = 0;
+
+// UI References
+const menuOverlay = document.getElementById("menu-overlay");
+const codexOverlay = document.getElementById("codex-overlay");
+const hotbarEl = document.getElementById("hotbar");
+const toastEl = document.getElementById("block-toast");
+const hudZoneEl = document.getElementById("hud-zone");
+const hudCoordsEl = document.getElementById("hud-coords");
+const hudTimeEl = document.getElementById("hud-time");
+const badgeModeEl = document.getElementById("badge-mode");
+const badgeSoundEl = document.getElementById("badge-sound");
+const underwaterTintEl = document.getElementById("underwater-tint");
+
+let toastTimer = null;
+function showBlockToast(blockId) {
+  const m = BLOCK_META[blockId];
+  toastEl.textContent = `${m.name} · ${m.en}`;
+  toastEl.classList.add("show");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => toastEl.classList.remove("show"), 1600);
+}
+
+function rebuildHotbarUI() {
+  hotbarEl.innerHTML = "";
+  hotbar.forEach((bid, idx) => {
+    const slot = document.createElement("div");
+    slot.className = "hotbar-slot" + (idx === activeSlot ? " active" : "");
+    const num = document.createElement("span");
+    num.className = "hotbar-num";
+    num.textContent = idx + 1;
+    const c = document.createElement("canvas");
+    renderBlockIcon(c, bid);
+    slot.appendChild(num);
+    slot.appendChild(c);
+    slot.title = `${BLOCK_META[bid].name} (${BLOCK_META[bid].en})`;
+    slot.addEventListener("mousedown", (e) => {
+      e.stopPropagation();
+      selectSlot(idx);
+    });
+    hotbarEl.appendChild(slot);
+  });
+}
+
+function selectSlot(idx) {
+  activeSlot = ((idx % 9) + 9) % 9;
+  const slots = hotbarEl.querySelectorAll(".hotbar-slot");
+  slots.forEach((el, i) => el.classList.toggle("active", i === activeSlot));
+  showBlockToast(hotbar[activeSlot]);
+}
+
+function buildCodexUI() {
+  const grid = document.getElementById("codex-grid");
+  grid.innerHTML = "";
+  for (const bid of PLACEABLE_BLOCKS) {
+    const m = BLOCK_META[bid];
+    const item = document.createElement("div");
+    item.className = "codex-item";
+    const c = document.createElement("canvas");
+    renderBlockIcon(c, bid);
+    const n1 = document.createElement("div");
+    n1.className = "codex-name";
+    n1.textContent = m.name;
+    const n2 = document.createElement("div");
+    n2.className = "codex-sub";
+    n2.textContent = m.en;
+    item.appendChild(c);
+    item.appendChild(n1);
+    item.appendChild(n2);
+    item.addEventListener("click", () => {
+      hotbar[activeSlot] = bid;
+      rebuildHotbarUI();
+      showBlockToast(bid);
+      toggleCodex(false);
+      lockPointer();
+    });
+    grid.appendChild(item);
+  }
+}
+
+function lockPointer() {
+  ensureAudio();
+  menuOpen = false;
+  codexOpen = false;
+  menuOverlay.classList.add("hidden");
+  codexOverlay.classList.add("hidden");
+  if (canvas.requestPointerLock) {
+    try { canvas.requestPointerLock(); } catch (_) {}
+  }
+}
+
+function openMenu() {
+  menuOpen = true;
+  codexOpen = false;
+  codexOverlay.classList.add("hidden");
+  menuOverlay.classList.remove("hidden");
+  if (document.pointerLockElement) document.exitPointerLock();
+}
+
+function toggleCodex(force) {
+  codexOpen = force !== undefined ? force : !codexOpen;
+  if (codexOpen) {
+    menuOpen = false;
+    menuOverlay.classList.add("hidden");
+    codexOverlay.classList.remove("hidden");
+    if (document.pointerLockElement) document.exitPointerLock();
+  } else {
+    codexOverlay.classList.add("hidden");
+  }
+}
+
+function setFlyMode(on) {
+  player.flying = on;
+  if (on) player.vy = 0;
+  badgeModeEl.textContent = on ? "自由飞行 (F切换)" : "步行模式 (F切换)";
+  badgeModeEl.classList.toggle("fly", on);
+  document.getElementById("btn-mode-walk").classList.toggle("active", !on);
+  document.getElementById("btn-mode-fly").classList.toggle("active", on);
+}
+
+const TELEPORTS = {
+  gate:   { x: 0.5,  y: 33.5, z: 48.5, yaw: 0.0,   pitch: 0.14, fly: false },
+  plaza:  { x: 0.5,  y: 31.5, z: 6.5,  yaw: 0.0,   pitch: 0.35, fly: false },
+  temple: { x: 0.5,  y: 68.5, z: 5.5,  yaw: 0.0,   pitch: 0.08, fly: false },
+  tree:   { x: 24.5, y: 42.0, z: -12.5,yaw: 0.72,  pitch: 0.25, fly: true  },
+  dragon: { x: -20.5,y: 52.0, z: -8.5, yaw: -0.78, pitch: 0.22, fly: true  },
+  crypt:  { x: 0.5,  y: 13.5, z: -8.5, yaw: 3.14,  pitch: 0.05, fly: false },
+};
+
+function teleportTo(id) {
+  const tp = TELEPORTS[id];
+  if (!tp) return;
+  player.x = tp.x; player.y = tp.y; player.z = tp.z;
+  player.vx = player.vy = player.vz = 0;
+  player.yaw = tp.yaw; player.pitch = tp.pitch;
+  setFlyMode(tp.fly);
+  ensureChunksAroundPlayer(24); // pre-generate target area
+  lockPointer();
+}
+
+// Event Listeners
+document.getElementById("btn-play").addEventListener("click", lockPointer);
+document.getElementById("btn-close-codex").addEventListener("click", () => {
+  toggleCodex(false);
+  lockPointer();
+});
+document.getElementById("btn-mode-walk").addEventListener("click", () => setFlyMode(false));
+document.getElementById("btn-mode-fly").addEventListener("click", () => setFlyMode(true));
+
+document.querySelectorAll(".tp-btn").forEach((btn) => {
+  btn.addEventListener("click", () => teleportTo(btn.dataset.tp));
+});
+
+document.querySelectorAll("[data-time]").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    timeOfDay = parseFloat(btn.dataset.time);
+    document.querySelectorAll("[data-time]").forEach((b) => b.classList.remove("active"));
+    btn.classList.add("active");
+  });
+});
+
+document.getElementById("btn-time-cycle").addEventListener("click", (e) => {
+  autoTimeCycle = !autoTimeCycle;
+  e.target.classList.toggle("active", autoTimeCycle);
+  e.target.textContent = autoTimeCycle ? "自动昼夜轮回" : "时间已静止";
+});
+
+document.getElementById("rng-radius").addEventListener("input", (e) => {
+  renderRadius = parseInt(e.target.value, 10);
+  document.getElementById("val-radius").textContent = renderRadius;
+});
+
+document.getElementById("rng-sens").addEventListener("input", (e) => {
+  mouseSens = parseFloat(e.target.value);
+  document.getElementById("val-sens").textContent = mouseSens.toFixed(1);
+});
+
+document.addEventListener("pointerlockchange", () => {
+  pointerLocked = (document.pointerLockElement === canvas);
+  if (!pointerLocked && !codexOpen && !menuOpen) {
+    // Allow user to either drag-look or press Esc/Tab; don't force menu unless Esc pressed
+  }
+});
+
+canvas.addEventListener("mousedown", (e) => {
+  ensureAudio();
+  if (menuOpen || codexOpen) return;
+  if (!pointerLocked) {
+    if (canvas.requestPointerLock) {
+      try { canvas.requestPointerLock(); } catch (_) {}
+    }
+    dragging = true;
+    lastDragX = e.clientX; lastDragY = e.clientY;
+    return;
+  }
+  if (e.button === 0) handleBlockAction("break");
+  else if (e.button === 2) handleBlockAction("place");
+});
+
+window.addEventListener("mouseup", () => { dragging = false; });
+canvas.addEventListener("contextmenu", (e) => e.preventDefault());
+
+window.addEventListener("mousemove", (e) => {
+  if (menuOpen || codexOpen) return;
+  let dx = 0, dy = 0;
+  if (pointerLocked) {
+    dx = e.movementX;
+    dy = e.movementY;
+  } else if (dragging) {
+    dx = e.clientX - lastDragX;
+    dy = e.clientY - lastDragY;
+    lastDragX = e.clientX;
+    lastDragY = e.clientY;
+  } else {
+    return;
+  }
+  const sens = 0.0022 * mouseSens;
+  player.yaw   += dx * sens;
+  player.pitch = clamp(player.pitch - dy * sens, -1.53, 1.53);
+});
+
+window.addEventListener("wheel", (e) => {
+  if (menuOpen || codexOpen) return;
+  selectSlot(activeSlot + (e.deltaY > 0 ? 1 : -1));
+}, { passive: true });
+
+window.addEventListener("keydown", (e) => {
+  if (e.code === "Escape") {
+    if (codexOpen) toggleCodex(false);
+    else if (!menuOpen) openMenu();
+    else lockPointer();
+    return;
+  }
+  if (e.code === "KeyE") {
+    e.preventDefault();
+    if (!menuOpen) toggleCodex();
+    return;
+  }
+  if (menuOpen || codexOpen) return;
+
+  if (e.code === "Space" && !keys.has("Space")) {
+    const now = performance.now();
+    if (now - lastSpaceTime < 270) {
+      setFlyMode(!player.flying);
+      lastSpaceTime = 0;
+    } else {
+      lastSpaceTime = now;
+    }
+  }
+
+  keys.add(e.code);
+
+  if (e.code.startsWith("Digit")) {
+    const d = parseInt(e.code.slice(5), 10);
+    if (d >= 1 && d <= 9) selectSlot(d - 1);
+  } else if (e.code === "KeyF") {
+    setFlyMode(!player.flying);
+  } else if (e.code === "KeyT") {
+    timeOfDay = (timeOfDay + 0.16) % 1.0;
+  } else if (e.code === "KeyM") {
+    soundEnabled = !soundEnabled;
+    badgeSoundEl.textContent = soundEnabled ? "音效: 开 (M)" : "音效: 关 (M)";
+  } else if (e.code === "KeyH") {
+    hudHidden = !hudHidden;
+    document.getElementById("hud-top").style.opacity = hudHidden ? "0" : "1";
+    document.getElementById("hud-hint").style.opacity = hudHidden ? "0" : "1";
+  }
+});
+
+window.addEventListener("keyup", (e) => keys.delete(e.code));
+window.addEventListener("blur", () => keys.clear());
+
+function getEyeRay() {
+  const cy = Math.cos(player.yaw), sy = Math.sin(player.yaw);
+  const cp = Math.cos(player.pitch), sp = Math.sin(player.pitch);
+  return {
+    ox: player.x,
+    oy: player.y + player.eyeHeight,
+    oz: player.z,
+    dx: sy * cp,
+    dy: sp,
+    dz: -cy * cp,
+  };
+}
+
+let currentTarget = null;
+function handleBlockAction(action) {
+  player.swingTime = 1.0;
+  if (!currentTarget) return;
+  const t = currentTarget;
+  if (action === "break") {
+    if (t.y <= 0) return; // Keep world floor bedrock intact
+    const m = BLOCK_META[t.blockId];
+    if (setBlockWorld(t.x, t.y, t.z, BLOCK.AIR)) {
+      spawnBlockParticles(t.x, t.y, t.z, t.blockId);
+      playSound(m.sound || "stone", true);
+    }
+  } else if (action === "place") {
+    const px = t.x + t.nx, py = t.y + t.ny, pz = t.z + t.nz;
+    if (py < 1 || py >= CHUNK_H) return;
+    const placeId = hotbar[activeSlot];
+    if (BLOCK_META[placeId].solid && blockOverlapsPlayer(px, py, pz)) return;
+    if (setBlockWorld(px, py, pz, placeId)) {
+      playSound(BLOCK_META[placeId].sound || "stone", false);
+    }
+  }
+}
+
+/* ============================================================================
+ * 11. PLAYER PHYSICS UPDATE & CHUNK STREAMING
+ * ========================================================================== */
+function updatePlayer(dt) {
+  if (menuOpen || codexOpen) return;
+
+  let fwd = 0, strafe = 0;
+  if (keys.has("KeyW") || keys.has("ArrowUp"))    fwd += 1;
+  if (keys.has("KeyS") || keys.has("ArrowDown"))  fwd -= 1;
+  if (keys.has("KeyD") || keys.has("ArrowRight")) strafe += 1;
+  if (keys.has("KeyA") || keys.has("ArrowLeft"))  strafe -= 1;
+
+  const mag = Math.hypot(fwd, strafe);
+  if (mag > 0) { fwd /= mag; strafe /= mag; }
+
+  const sy = Math.sin(player.yaw), cy = Math.cos(player.yaw);
+  const moveX = sy * fwd + cy * strafe;
+  const moveZ = -cy * fwd + sy * strafe;
+
+  const sprint = keys.has("ShiftLeft") || keys.has("ShiftRight") || keys.has("ControlLeft");
+
+  // Water check
+  const feetBid = getBlockWorld(Math.floor(player.x), Math.floor(player.y + 0.3), Math.floor(player.z));
+  const eyeBid  = getBlockWorld(Math.floor(player.x), Math.floor(player.y + player.eyeHeight), Math.floor(player.z));
+  player.inWater = BLOCK_META[feetBid].liquid;
+  player.eyeUnderwater = BLOCK_META[eyeBid].liquid;
+  underwaterTintEl.style.opacity = player.eyeUnderwater ? "1" : "0";
+
+  if (player.flying) {
+    const speed = keys.has("ControlLeft") ? 22.0 : 12.5;
+    let vy = 0;
+    if (keys.has("Space")) vy += 1;
+    if (keys.has("ShiftLeft") || keys.has("ShiftRight") || keys.has("KeyC")) vy -= 1;
+    player.vx = lerp(player.vx, moveX * speed, Math.min(1, dt * 10));
+    player.vz = lerp(player.vz, moveZ * speed, Math.min(1, dt * 10));
+    player.vy = lerp(player.vy, vy * speed * 0.85, Math.min(1, dt * 10));
+    player.x += player.vx * dt;
+    player.y = clamp(player.y + player.vy * dt, 1.5, CHUNK_H + 22);
+    player.z += player.vz * dt;
+    player.onGround = false;
+  } else {
+    const speed = player.inWater ? 3.8 : (sprint ? 7.6 : 5.1);
+    const accel = player.onGround ? 14 : (player.inWater ? 6 : 4);
+    player.vx = lerp(player.vx, moveX * speed, Math.min(1, dt * accel));
+    player.vz = lerp(player.vz, moveZ * speed, Math.min(1, dt * accel));
+
+    if (player.inWater) {
+      player.vy -= 10.0 * dt;
+      if (keys.has("Space")) player.vy = lerp(player.vy, 4.6, Math.min(1, dt * 8));
+      player.vy *= Math.pow(0.25, dt);
+    } else {
+      player.vy -= 25.0 * dt;
+      if (keys.has("Space") && player.onGround) {
+        player.vy = 8.7;
+        player.onGround = false;
+      }
+    }
+
+    // Axis-separated AABB collision resolution
+    const nx = player.x + player.vx * dt;
+    if (!playerCollidesAt(nx, player.y, player.z)) player.x = nx;
+    else player.vx = 0;
+
+    const nz = player.z + player.vz * dt;
+    if (!playerCollidesAt(player.x, player.y, nz)) player.z = nz;
+    else player.vz = 0;
+
+    const ny = player.y + player.vy * dt;
+    if (!playerCollidesAt(player.x, ny, player.z)) {
+      player.y = ny;
+      player.onGround = false;
+    } else {
+      if (player.vy < 0) player.onGround = true;
+      player.vy = 0;
+    }
+
+    if (player.y < 1.0) { player.y = 35; player.vy = 0; }
+  }
+
+  // Head bobbing & footsteps
+  const hSpeed = Math.hypot(player.vx, player.vz);
+  if ((player.onGround || player.inWater) && hSpeed > 0.4) {
+    player.bobPhase += dt * (player.inWater ? 6 : hSpeed * 2.1);
+    player.bobAmount = lerp(player.bobAmount, 1.0, Math.min(1, dt * 10));
+    stepAccum += hSpeed * dt;
+    if (stepAccum > 2.35 && player.onGround) {
+      stepAccum = 0;
+      const below = getBlockWorld(Math.floor(player.x), Math.floor(player.y - 0.15), Math.floor(player.z));
+      const snd = BLOCK_META[below]?.sound || "stone";
+      playSound(snd, false);
+    }
+  } else {
+    player.bobAmount = lerp(player.bobAmount, 0.0, Math.min(1, dt * 10));
+  }
+
+  if (player.swingTime > 0) player.swingTime = Math.max(0, player.swingTime - dt * 5.0);
+}
+
+// Budgeted incremental chunk generation & meshing around player
+function ensureChunksAroundPlayer(maxWorkPerFrame = 3) {
+  const pcx = Math.floor(player.x / CHUNK_W);
+  const pcz = Math.floor(player.z / CHUNK_W);
+  const rSq = (renderRadius + 0.5) * (renderRadius + 0.5);
+
+  // Unload distant chunks
+  const unloadSq = (renderRadius + 2.8) * (renderRadius + 2.8);
+  for (const c of chunks.values()) {
+    const d2 = (c.cx - pcx) ** 2 + (c.cz - pcz) ** 2;
+    if (d2 > unloadSq) disposeChunk(gl, c);
+  }
+
+  // Collect needed chunks sorted by squared distance
+  const needed = [];
+  for (let dz = -renderRadius; dz <= renderRadius; dz++) {
+    for (let dx = -renderRadius; dx <= renderRadius; dx++) {
+      const d2 = dx * dx + dz * dz;
+      if (d2 > rSq) continue;
+      const cx = pcx + dx, cz = pcz + dz;
+      const c = chunks.get(chunkKey(cx, cz));
+      if (!c || c.dirty) needed.push({ cx, cz, c, d2 });
+    }
+  }
+  needed.sort((a, b) => a.d2 - b.d2);
+
+  let budget = maxWorkPerFrame;
+  for (const item of needed) {
+    if (budget <= 0) break;
+    const chunk = item.c || generateChunk(item.cx, item.cz);
+    if (!item.c) budget -= 1;
+    if (chunk.dirty && budget > 0) {
+      meshChunk(chunk, gl);
+      budget -= 1;
+    }
+  }
+}
+
+/* ============================================================================
+ * 12. SKY LIGHTING PALETTE & ZONE DETECTION
+ * ========================================================================== */
+function getAtmosphere(t) {
+  // t in [0, 1): 0.25 sunrise, 0.50 noon, 0.75 sunset, 0.0/1.0 midnight
+  const angle = (t - 0.25) * Math.PI * 2;
+  const sunY = Math.sin(angle);
+  const sunX = Math.cos(angle) * 0.85;
+  const sunZ = -0.45;
+  const dayness = smoothstep(-0.18, 0.35, sunY);
+  const duskness = Math.exp(-((sunY - 0.04) ** 2) / 0.025);
+  const nightness = 1.0 - dayness;
+
+  const mix3 = (a, b, k) => [lerp(a[0], b[0], k), lerp(a[1], b[1], k), lerp(a[2], b[2], k)];
+
+  let skyZenith  = mix3([0.04, 0.06, 0.16], [0.22, 0.54, 0.94], dayness);
+  let skyHorizon = mix3([0.08, 0.11, 0.24], [0.64, 0.84, 0.98], dayness);
+  skyHorizon = mix3(skyHorizon, [0.96, 0.48, 0.30], duskness * 0.72);
+  skyZenith  = mix3(skyZenith,  [0.24, 0.22, 0.46], duskness * 0.45);
+
+  let sunColor = mix3([0.12, 0.16, 0.32], [1.05, 0.98, 0.86], dayness);
+  sunColor = mix3(sunColor, [1.0, 0.58, 0.28], duskness * 0.65);
+
+  const ambientColor = mix3([0.14, 0.17, 0.28], [0.34, 0.38, 0.46], dayness);
+
+  return {
+    sunDir: [sunX, sunY, sunZ],
+    skyZenith, skyHorizon, sunColor, ambientColor,
+    nightFactor: nightness,
+  };
+}
+
+function getZoneLabel(x, y, z) {
+  if (y < 23 && Math.hypot(x, z) < 22) return "✦ 地底水晶圣窟 · Sunken Crystal Crypt";
+  if (y > 56 && Math.hypot(x, z + 4) < 24) return "✦ 浮空苍穹神殿 · Celestial Acropolis";
+  if (Math.hypot(x - 38, z + 22) < 18) return "✦ 苍穹世界古树 · World Tree Grove";
+  if (Math.hypot(x + 38, z + 24) < 18) return "✦ 黑曜巨龙神脊 · Obsidian Dragon Spire";
+  if (Math.hypot(x, z) < 16) return "✦ 星陨祭坛广场 · Starlit Plaza";
+  if (Math.hypot(x, z - 44) < 15) return "✦ 南天圣门 · Astral Gate";
+  return `✦ ${getBiomeInfo(x, z).name}`;
+}
+
+function formatClock(t) {
+  const hrs = Math.floor(t * 24) % 24;
+  const mins = Math.floor((t * 24 - Math.floor(t * 24)) * 60);
+  const label = hrs >= 5 && hrs < 8 ? "黎明" : hrs >= 8 && hrs < 17 ? "圣昼" : hrs >= 17 && hrs < 20 ? "暮光" : "星夜";
+  return `${label} · ${String(hrs).padStart(2, "0")}:${String(mins).padStart(2, "0")}`;
+}
+
+/* ============================================================================
+ * 13. RENDERING & STARTUP
+ * ========================================================================== */
+function renderFrame(now, dt) {
+  const w = canvas.clientWidth, h = canvas.clientHeight;
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  if (canvas.width !== Math.floor(w * dpr) || canvas.height !== Math.floor(h * dpr)) {
+    canvas.width = Math.floor(w * dpr);
+    canvas.height = Math.floor(h * dpr);
+  }
+  gl.viewport(0, 0, canvas.width, canvas.height);
+
+  if (autoTimeCycle && !menuOpen) {
+    timeOfDay = (timeOfDay + dt * 0.0045) % 1.0;
+  }
+
+  const atmo = getAtmosphere(timeOfDay);
+  const timeSec = now * 0.001;
+
+  // Gentle live cinematic sway while on the opening menu
+  let camX = player.x, camY = player.y + player.eyeHeight, camZ = player.z;
+  let camYaw = player.yaw, camPitch = player.pitch;
+  if (menuOpen) {
+    camYaw += Math.sin(timeSec * 0.35) * 0.14;
+    camPitch += Math.cos(timeSec * 0.28) * 0.03;
+  } else {
+    camY += Math.sin(player.bobPhase) * 0.055 * player.bobAmount;
+    camX += Math.cos(player.yaw) * Math.cos(player.bobPhase * 0.5) * 0.035 * player.bobAmount;
+  }
+
+  const sprintBoost = (!player.flying && (keys.has("ShiftLeft") || keys.has("ShiftRight")) && keys.has("KeyW")) ? 0.07 : 0;
+  const fov = (70 * Math.PI / 180) + sprintBoost;
+  const proj = mat4Perspective(fov, canvas.width / Math.max(1, canvas.height), 0.08, renderRadius * 24 + 80);
+  const view = mat4ViewFromYawPitch(camX, camY, camZ, camYaw, camPitch);
+  const projView = mat4Multiply(proj, view);
+  const invProjView = mat4Inv4(projView);
+
+  const fogEnd = renderRadius * 16 - 4;
+  const fogStart = fogEnd * 0.58;
+  const fogColor = player.eyeUnderwater ? [0.06, 0.26, 0.52] : atmo.skyHorizon;
+
+  gl.clear(gl.DEPTH_BUFFER_BIT);
+
+  // 1) Sky Dome Pass
+  gl.disable(gl.DEPTH_TEST);
+  gl.disable(gl.CULL_FACE);
+  gl.useProgram(progSky);
+  gl.bindVertexArray(skyVAO);
+  gl.uniformMatrix4fv(gl.getUniformLocation(progSky, "uInvProjView"), false, invProjView);
+  gl.uniform3f(gl.getUniformLocation(progSky, "uCamPos"), camX, camY, camZ);
+  gl.uniform3fv(gl.getUniformLocation(progSky, "uSunDir"), atmo.sunDir);
+  gl.uniform3fv(gl.getUniformLocation(progSky, "uSkyZenith"), atmo.skyZenith);
+  gl.uniform3fv(gl.getUniformLocation(progSky, "uSkyHorizon"), atmo.skyHorizon);
+  gl.uniform1f(gl.getUniformLocation(progSky, "uNightFactor"), atmo.nightFactor);
+  gl.uniform1f(gl.getUniformLocation(progSky, "uTime"), timeSec);
+  gl.drawArrays(gl.TRIANGLES, 0, 3);
+
+  // 2) World Opaque & Cutout Voxels Pass
+  gl.enable(gl.DEPTH_TEST);
+  gl.enable(gl.CULL_FACE);
+  gl.cullFace(gl.BACK);
+  gl.depthMask(true);
+  gl.disable(gl.BLEND);
+
+  gl.activeTexture(gl.TEXTURE0);
+  gl.bindTexture(gl.TEXTURE_2D_ARRAY, texArrayGL);
+
+  gl.useProgram(progWorld);
+  gl.uniform1i(gl.getUniformLocation(progWorld, "uTexArray"), 0);
+  gl.uniformMatrix4fv(gl.getUniformLocation(progWorld, "uProjView"), false, projView);
+  gl.uniform3f(gl.getUniformLocation(progWorld, "uCamPos"), camX, camY, camZ);
+  gl.uniform3fv(gl.getUniformLocation(progWorld, "uSunColor"), atmo.sunColor);
+  gl.uniform3fv(gl.getUniformLocation(progWorld, "uAmbientColor"), atmo.ambientColor);
+  gl.uniform3fv(gl.getUniformLocation(progWorld, "uFogColor"), fogColor);
+  gl.uniform1f(gl.getUniformLocation(progWorld, "uFogStart"), player.eyeUnderwater ? 4.0 : fogStart);
+  gl.uniform1f(gl.getUniformLocation(progWorld, "uFogEnd"), player.eyeUnderwater ? 36.0 : fogEnd);
+  gl.uniform1f(gl.getUniformLocation(progWorld, "uTime"), timeSec);
+
+  const uOffsetOpaque = gl.getUniformLocation(progWorld, "uChunkOffset");
+  const pcx = Math.floor(camX / CHUNK_W), pcz = Math.floor(camZ / CHUNK_W);
+  const fdx = Math.sin(camYaw) * Math.cos(camPitch), fdz = -Math.cos(camYaw) * Math.cos(camPitch);
+
+  const visibleChunks = [];
+  for (const c of chunks.values()) {
+    const dx = c.cx - pcx, dz = c.cz - pcz;
+    const dist2 = dx * dx + dz * dz;
+    // Simple 2D view-frustum culling beyond 1.5 chunks radius
+    if (dist2 > 3) {
+      const len = Math.sqrt(dist2);
+      if ((dx / len) * fdx + (dz / len) * fdz < -0.35 && Math.abs(camPitch) < 1.05) continue;
+    }
+    visibleChunks.push(c);
+    if (c.opaqueCount > 0 && c.opaqueVao) {
+      gl.uniform3f(uOffsetOpaque, c.cx * CHUNK_W, 0, c.cz * CHUNK_W);
+      gl.bindVertexArray(c.opaqueVao);
+      gl.drawArrays(gl.TRIANGLES, 0, c.opaqueCount);
+    }
+  }
+
+  // 3) Break Particles
+  if (particles.length > 0) {
+    gl.useProgram(progCube);
+    gl.uniform1i(gl.getUniformLocation(progCube, "uTexArray"), 0);
+    gl.uniform3f(gl.getUniformLocation(progCube, "uTint"), 1.0, 1.0, 1.0);
+    const uCubeMVP = gl.getUniformLocation(progCube, "uMVP");
+    const uCubeTex = gl.getUniformLocation(progCube, "uTexIds");
+    gl.bindVertexArray(unitCubeVAO);
+    for (const p of particles) {
+      const mvp = mat4Multiply(projView, mat4TranslateScale(p.x, p.y, p.z, p.size, p.size, p.size));
+      gl.uniformMatrix4fv(uCubeMVP, false, mvp);
+      gl.uniform1fv(uCubeTex, BLOCK_META[p.blockId].tex);
+      gl.drawArrays(gl.TRIANGLES, 0, 36);
+    }
+  }
+
+  // 4) Target Block Wireframe Highlight
+  const ray = getEyeRay();
+  currentTarget = (!menuOpen && !codexOpen) ? raycastVoxel(ray.ox, ray.oy, ray.oz, ray.dx, ray.dy, ray.dz, player.flying ? 8.0 : 6.0) : null;
+  if (currentTarget) {
+    gl.useProgram(progLine);
+    const mvp = mat4Multiply(projView, mat4TranslateScale(currentTarget.x, currentTarget.y, currentTarget.z, 1, 1, 1));
+    gl.uniformMatrix4fv(gl.getUniformLocation(progLine, "uMVP"), false, mvp);
+    gl.uniform4f(gl.getUniformLocation(progLine, "uColor"), 0.08, 0.08, 0.12, 0.78);
+    gl.enable(gl.BLEND);
+    gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+    gl.bindVertexArray(boxLineVAO);
+    gl.drawArrays(gl.LINES, 0, 24);
+    gl.disable(gl.BLEND);
+  }
+
+  // 5) Translucent Animated Water Pass
+  gl.useProgram(progWater);
+  gl.enable(gl.BLEND);
+  gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+  gl.disable(gl.CULL_FACE);
+  gl.depthMask(false);
+  gl.uniform1i(gl.getUniformLocation(progWater, "uTexArray"), 0);
+  gl.uniformMatrix4fv(gl.getUniformLocation(progWater, "uProjView"), false, projView);
+  gl.uniform3f(gl.getUniformLocation(progWater, "uCamPos"), camX, camY, camZ);
+  gl.uniform3fv(gl.getUniformLocation(progWater, "uSunColor"), atmo.sunColor);
+  gl.uniform3fv(gl.getUniformLocation(progWater, "uAmbientColor"), atmo.ambientColor);
+  gl.uniform3fv(gl.getUniformLocation(progWater, "uFogColor"), fogColor);
+  gl.uniform1f(gl.getUniformLocation(progWater, "uFogStart"), player.eyeUnderwater ? 4.0 : fogStart);
+  gl.uniform1f(gl.getUniformLocation(progWater, "uFogEnd"), player.eyeUnderwater ? 36.0 : fogEnd);
+  gl.uniform1f(gl.getUniformLocation(progWater, "uTime"), timeSec);
+
+  const uOffsetWater = gl.getUniformLocation(progWater, "uChunkOffset");
+  for (const c of visibleChunks) {
+    if (c.waterCount > 0 && c.waterVao) {
+      gl.uniform3f(uOffsetWater, c.cx * CHUNK_W, 0, c.cz * CHUNK_W);
+      gl.bindVertexArray(c.waterVao);
+      gl.drawArrays(gl.TRIANGLES, 0, c.waterCount);
+    }
+  }
+  gl.depthMask(true);
+  gl.disable(gl.BLEND);
+
+  // 6) First-Person Held Block Viewmodel (bottom-right)
+  if (!menuOpen && !codexOpen) {
+    gl.clear(gl.DEPTH_BUFFER_BIT);
+    gl.enable(gl.CULL_FACE);
+    gl.useProgram(progCube);
+    const heldId = hotbar[activeSlot];
+    const bobX = Math.cos(player.bobPhase * 0.5) * 0.03 * player.bobAmount;
+    const bobY = Math.sin(player.bobPhase) * 0.035 * player.bobAmount;
+    const swing = Math.sin(player.swingTime * Math.PI);
+
+    // Local view-space transform for hand block
+    const aspect = canvas.width / Math.max(1, canvas.height);
+    const vmProj = mat4Perspective(52 * Math.PI / 180, aspect, 0.05, 10.0);
+    const rotY = -0.58 - swing * 0.65;
+    const rotX = 0.22 - swing * 0.55;
+    const cyr = Math.cos(rotY), syr = Math.sin(rotY);
+    const cxr = Math.cos(rotX), sxr = Math.sin(rotX);
+    const sc = 0.34;
+    const tx = 0.66 + bobX - swing * 0.16;
+    const ty = -0.44 + bobY - swing * 0.14;
+    const tz = -1.12 - swing * 0.18;
+
+    const model = new Float32Array([
+      cyr * sc,          syr * sxr * sc,       -syr * cxr * sc, 0,
+      0,                 cxr * sc,             sxr * sc,        0,
+      syr * sc,         -cyr * sxr * sc,        cyr * cxr * sc, 0,
+      tx,                ty,                   tz,              1,
+    ]);
+    const vmMVP = mat4Multiply(vmProj, model);
+    gl.uniformMatrix4fv(gl.getUniformLocation(progCube, "uMVP"), false, vmMVP);
+    gl.uniform1i(gl.getUniformLocation(progCube, "uTexArray"), 0);
+    gl.uniform1fv(gl.getUniformLocation(progCube, "uTexIds"), BLOCK_META[heldId].tex);
+    const isGlow = BLOCK_META[heldId].warm > 0 || BLOCK_META[heldId].cyan > 0;
+    const tint = isGlow ? [1.1, 1.1, 1.1] : [
+      clamp(atmo.ambientColor[0] + atmo.sunColor[0] * 0.85, 0.25, 1.1),
+      clamp(atmo.ambientColor[1] + atmo.sunColor[1] * 0.85, 0.25, 1.1),
+      clamp(atmo.ambientColor[2] + atmo.sunColor[2] * 0.85, 0.25, 1.1),
+    ];
+    gl.uniform3fv(gl.getUniformLocation(progCube, "uTint"), tint);
+    gl.bindVertexArray(unitCubeVAO);
+    gl.drawArrays(gl.TRIANGLES, 0, 36);
+  }
+}
+
+function bootstrap() {
+  if (!gl) return;
+  initGLResources();
+  rebuildHotbarUI();
+  buildCodexUI();
+
+  // Pre-generate central sanctuary + spawn chunks immediately so frame 1 is rich & complete
+  for (let cz = -4; cz <= 4; cz++) {
+    for (let cx = -4; cx <= 4; cx++) {
+      generateChunk(cx, cz);
+    }
+  }
+  for (const c of chunks.values()) {
+    if (Math.abs(c.cx) <= 3 && Math.abs(c.cz) <= 3) meshChunk(c, gl);
+  }
+
+  let lastTime = performance.now();
+  let fpsCount = 0, fpsLast = lastTime, currentFps = 60;
+
+  function loop(now) {
+    const dt = Math.min(0.05, (now - lastTime) * 0.001);
+    lastTime = now;
+
+    fpsCount++;
+    if (now - fpsLast >= 450) {
+      currentFps = Math.round((fpsCount * 1000) / (now - fpsLast));
+      fpsCount = 0;
+      fpsLast = now;
+      hudZoneEl.textContent = getZoneLabel(player.x, player.y, player.z);
+      hudCoordsEl.textContent = `XYZ: ${Math.floor(player.x)} / ${Math.floor(player.y)} / ${Math.floor(player.z)}  |  FPS: ${currentFps}`;
+      hudTimeEl.textContent = `昼夜: ${formatClock(timeOfDay)}  |  已加载区块: ${chunks.size}`;
+    }
+
+    ensureChunksAroundPlayer(3);
+    updatePlayer(dt);
+    updateParticles(dt);
+    renderFrame(now, dt);
+    requestAnimationFrame(loop);
+  }
+  requestAnimationFrame(loop);
+}
+
+bootstrap();
+</script>
+</body>
+</html>

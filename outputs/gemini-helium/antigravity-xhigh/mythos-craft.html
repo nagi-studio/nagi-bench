@@ -1,0 +1,3679 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>天穹神域 · 蓬莱昆仑体素奇境 (Minecraft Clone)</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
+  html, body {
+    width: 100%; height: 100%; overflow: hidden;
+    background: #0d1626;
+    font-family: "PingFang SC", "Noto Serif SC", "Songti SC", "Microsoft YaHei", system-ui, sans-serif;
+    color: #f6efe0;
+  }
+  #gl {
+    display: block; width: 100vw; height: 100vh; cursor: crosshair;
+  }
+
+  /* 标题浮层：直接透出实时 3D 神话全景 */
+  #title-overlay {
+    position: fixed; inset: 0; z-index: 40;
+    display: flex; flex-direction: column; align-items: center; justify-content: space-between;
+    padding: 56px 24px 48px;
+    background: radial-gradient(ellipse at center, rgba(10,18,34,0.08) 0%, rgba(10,18,34,0.48) 100%);
+    transition: opacity 0.55s ease, visibility 0.55s ease;
+    pointer-events: auto;
+  }
+  #title-overlay.hidden { opacity: 0; visibility: hidden; pointer-events: none; }
+  .title-header { text-align: center; text-shadow: 0 4px 28px rgba(0,0,0,0.68); }
+  .title-eyebrow {
+    font-size: 12px; letter-spacing: 0.42em; color: #f2cf84; text-transform: uppercase;
+    margin-bottom: 10px; opacity: 0.92;
+  }
+  .title-main {
+    font-size: clamp(36px, 5.2vw, 62px); font-weight: 700; letter-spacing: 0.16em;
+    background: linear-gradient(180deg, #fff8e6 0%, #f2cf84 62%, #c98e3b 100%);
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+    filter: drop-shadow(0 6px 18px rgba(0,0,0,0.55));
+  }
+  .title-sub {
+    margin-top: 10px; font-size: 14px; letter-spacing: 0.12em; color: rgba(246,239,224,0.88);
+  }
+  .title-actions {
+    display: flex; flex-direction: column; align-items: center; gap: 14px;
+  }
+  .btn-enter {
+    padding: 14px 46px; font-size: 17px; letter-spacing: 0.22em; font-weight: 600;
+    color: #1f1406; border: 1.5px solid #ffe4a3; border-radius: 999px; cursor: pointer;
+    background: linear-gradient(180deg, #ffe39a 0%, #d99b38 100%);
+    box-shadow: 0 10px 32px rgba(217,155,56,0.45), inset 0 1px 0 rgba(255,255,255,0.7);
+    transition: transform 0.18s ease, box-shadow 0.18s ease, filter 0.18s ease;
+  }
+  .btn-enter:hover {
+    transform: translateY(-2px) scale(1.03);
+    box-shadow: 0 14px 38px rgba(242,207,132,0.62);
+    filter: brightness(1.06);
+  }
+  .title-hints {
+    font-size: 12px; color: rgba(246,239,224,0.82); letter-spacing: 0.06em;
+    background: rgba(12,20,34,0.52); border: 1px solid rgba(242,207,132,0.28);
+    padding: 8px 18px; border-radius: 999px; backdrop-filter: blur(8px);
+  }
+
+  /* 加载条（仅在首次生成中心区块时短暂出现） */
+  #loading-badge {
+    position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); z-index: 45;
+    font-size: 12px; letter-spacing: 0.14em; color: #f5d896;
+    padding: 6px 16px; border-radius: 999px;
+    background: rgba(12,20,34,0.72); border: 1px solid rgba(242,207,132,0.35);
+    backdrop-filter: blur(6px);
+    transition: opacity 0.35s ease;
+  }
+  #loading-badge.hidden { opacity: 0; pointer-events: none; }
+
+  /* HUD 容器 */
+  #hud { position: fixed; inset: 0; pointer-events: none; z-index: 20; transition: opacity 0.25s ease; }
+  #hud.hidden { opacity: 0; }
+
+  /* 准星 */
+  #crosshair {
+    position: fixed; left: 50%; top: 50%; width: 22px; height: 22px;
+    transform: translate(-50%, -50%); pointer-events: none;
+    mix-blend-mode: difference; opacity: 0.9;
+  }
+  #crosshair::before, #crosshair::after {
+    content: ""; position: absolute; background: #fff; border-radius: 1px;
+  }
+  #crosshair::before { left: 10px; top: 3px; width: 2px; height: 16px; }
+  #crosshair::after { top: 10px; left: 3px; height: 2px; width: 16px; }
+
+  /* 水下覆盖层 */
+  #underwater-tint {
+    position: fixed; inset: 0; pointer-events: none; z-index: 15;
+    background: linear-gradient(180deg, rgba(18,96,128,0.38) 0%, rgba(8,46,72,0.52) 100%);
+    opacity: 0; transition: opacity 0.22s ease;
+  }
+  #underwater-tint.active { opacity: 1; }
+
+  /* 左上状态信息 */
+  #hud-top-left {
+    position: fixed; top: 14px; left: 16px;
+    display: flex; flex-direction: column; gap: 6px;
+    font-size: 12px; text-shadow: 0 1px 4px rgba(0,0,0,0.8);
+  }
+  .pill {
+    display: inline-flex; align-items: center; gap: 8px;
+    padding: 6px 12px; border-radius: 10px;
+    background: rgba(11,18,30,0.52); border: 1px solid rgba(242,207,132,0.25);
+    backdrop-filter: blur(8px);
+    color: rgba(246,239,224,0.92);
+    width: fit-content;
+  }
+  .pill strong { color: #f4d082; font-weight: 600; }
+
+  /* 右上快捷按键提示 */
+  #hud-top-right {
+    position: fixed; top: 14px; right: 16px;
+    display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; max-width: 420px;
+    pointer-events: auto;
+  }
+  .hud-btn {
+    padding: 6px 10px; border-radius: 9px; font-size: 11px; letter-spacing: 0.04em;
+    color: rgba(246,239,224,0.92); cursor: pointer;
+    background: rgba(11,18,30,0.54); border: 1px solid rgba(242,207,132,0.28);
+    backdrop-filter: blur(8px); transition: background 0.15s ease, border-color 0.15s ease;
+  }
+  .hud-btn:hover { background: rgba(34,48,74,0.78); border-color: #f4d082; }
+  .hud-btn kbd {
+    display: inline-block; padding: 1px 4px; margin-right: 4px; border-radius: 4px;
+    background: rgba(244,208,130,0.18); border: 1px solid rgba(244,208,130,0.45);
+    font-family: inherit; font-size: 10px; color: #ffe4a3;
+  }
+
+  /* 地标优雅提示 */
+  #landmark-banner {
+    position: fixed; top: 13%; left: 50%; transform: translate(-50%, -8px);
+    text-align: center; pointer-events: none; opacity: 0;
+    transition: opacity 0.6s ease, transform 0.6s ease;
+    text-shadow: 0 3px 16px rgba(0,0,0,0.72);
+  }
+  #landmark-banner.show { opacity: 1; transform: translate(-50%, 0); }
+  #landmark-banner .lm-name {
+    font-size: 26px; font-weight: 700; letter-spacing: 0.24em; color: #ffe8b3;
+  }
+  #landmark-banner .lm-sub {
+    margin-top: 4px; font-size: 12px; letter-spacing: 0.18em; color: rgba(246,239,224,0.88);
+  }
+  #landmark-banner .lm-line {
+    width: 140px; height: 1px; margin: 6px auto 0;
+    background: linear-gradient(90deg, transparent, #f2cf84, transparent);
+  }
+
+  /* 瞄准方块名称 */
+  #target-info {
+    position: fixed; bottom: 88px; left: 50%; transform: translateX(-50%);
+    font-size: 12px; letter-spacing: 0.1em; color: #ffe7b0;
+    padding: 4px 12px; border-radius: 999px;
+    background: rgba(11,18,30,0.58); border: 1px solid rgba(242,207,132,0.28);
+    opacity: 0; transition: opacity 0.18s ease;
+  }
+  #target-info.show { opacity: 1; }
+
+  /* 底部快捷栏 */
+  #hotbar {
+    position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%);
+    display: flex; gap: 6px; padding: 7px 9px; border-radius: 14px;
+    background: rgba(10,16,28,0.62); border: 1px solid rgba(242,207,132,0.34);
+    backdrop-filter: blur(10px); box-shadow: 0 10px 30px rgba(0,0,0,0.45);
+    pointer-events: auto;
+  }
+  .slot {
+    position: relative; width: 52px; height: 52px; border-radius: 10px;
+    background: rgba(255,255,255,0.06); border: 1.5px solid rgba(255,255,255,0.14);
+    display: flex; align-items: center; justify-content: center; cursor: pointer;
+    transition: transform 0.12s ease, border-color 0.12s ease, background 0.12s ease;
+  }
+  .slot:hover { background: rgba(255,255,255,0.12); }
+  .slot.active {
+    border-color: #ffe299; background: rgba(244,208,130,0.22);
+    transform: translateY(-4px) scale(1.06);
+    box-shadow: 0 6px 18px rgba(244,208,130,0.36);
+  }
+  .slot canvas { width: 40px; height: 40px; image-rendering: pixelated; }
+  .slot-key {
+    position: absolute; top: 3px; left: 5px; font-size: 10px;
+    color: rgba(246,239,224,0.72); text-shadow: 0 1px 2px rgba(0,0,0,0.8);
+  }
+  #selected-label {
+    position: fixed; bottom: 76px; left: 50%; transform: translateX(-50%);
+    font-size: 13px; letter-spacing: 0.12em; color: #fff4d8;
+    text-shadow: 0 2px 8px rgba(0,0,0,0.85); opacity: 0; transition: opacity 0.25s ease;
+  }
+  #selected-label.show { opacity: 1; }
+
+  /* 弹窗（方块库 & 地标传送） */
+  .modal-backdrop {
+    position: fixed; inset: 0; z-index: 50;
+    display: flex; align-items: center; justify-content: center;
+    background: rgba(6,12,22,0.62); backdrop-filter: blur(8px);
+    opacity: 0; visibility: hidden; transition: opacity 0.22s ease, visibility 0.22s ease;
+  }
+  .modal-backdrop.open { opacity: 1; visibility: visible; }
+  .modal-card {
+    width: min(760px, 92vw); max-height: 84vh; overflow-y: auto;
+    padding: 22px 24px 24px; border-radius: 18px;
+    background: linear-gradient(160deg, rgba(19,29,48,0.95) 0%, rgba(12,19,32,0.97) 100%);
+    border: 1px solid rgba(242,207,132,0.42);
+    box-shadow: 0 24px 64px rgba(0,0,0,0.62);
+  }
+  .modal-head {
+    display: flex; align-items: center; justify-content: space-between;
+    margin-bottom: 16px; padding-bottom: 10px;
+    border-bottom: 1px solid rgba(242,207,132,0.22);
+  }
+  .modal-head h2 { font-size: 18px; letter-spacing: 0.16em; color: #ffe5a3; }
+  .modal-close {
+    background: rgba(255,255,255,0.08); border: 1px solid rgba(242,207,132,0.35);
+    color: #ffe5a3; border-radius: 8px; padding: 5px 12px; cursor: pointer; font-size: 12px;
+  }
+  .modal-close:hover { background: rgba(242,207,132,0.22); }
+
+  .block-grid {
+    display: grid; grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: 10px;
+  }
+  .block-item {
+    display: flex; flex-direction: column; align-items: center; gap: 6px;
+    padding: 10px 6px; border-radius: 12px; cursor: pointer;
+    background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.12);
+    transition: transform 0.12s ease, border-color 0.12s ease, background 0.12s ease;
+  }
+  .block-item:hover {
+    transform: translateY(-2px); border-color: #f4d082; background: rgba(244,208,130,0.14);
+  }
+  .block-item canvas { width: 46px; height: 46px; image-rendering: pixelated; }
+  .block-item span { font-size: 12px; color: rgba(246,239,224,0.92); text-align: center; }
+
+  .tp-grid {
+    display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px;
+  }
+  .tp-item {
+    padding: 12px 14px; border-radius: 12px; cursor: pointer;
+    background: rgba(255,255,255,0.05); border: 1px solid rgba(242,207,132,0.24);
+    transition: transform 0.12s ease, border-color 0.12s ease, background 0.12s ease;
+  }
+  .tp-item:hover {
+    transform: translateY(-2px); border-color: #ffe299; background: rgba(244,208,130,0.16);
+  }
+  .tp-item .tp-name { font-size: 14px; font-weight: 600; color: #ffe5a3; letter-spacing: 0.08em; }
+  .tp-item .tp-desc { margin-top: 4px; font-size: 11px; color: rgba(246,239,224,0.75); line-height: 1.4; }
+  .settings-row {
+    display: flex; flex-wrap: wrap; align-items: center; gap: 16px;
+    margin-top: 14px; padding-top: 12px; border-top: 1px solid rgba(242,207,132,0.18);
+    font-size: 12px; color: rgba(246,239,224,0.86);
+  }
+  .settings-row input[type="range"] { accent-color: #f2cf84; width: 120px; }
+
+  /* 暂停恢复提示条 */
+  #resume-tip {
+    position: fixed; bottom: 88px; right: 16px; z-index: 25;
+    padding: 6px 12px; border-radius: 9px; font-size: 11px;
+    background: rgba(11,18,30,0.68); border: 1px solid rgba(242,207,132,0.35);
+    color: #ffe4a3; opacity: 0; pointer-events: none; transition: opacity 0.25s ease;
+  }
+  #resume-tip.show { opacity: 1; }
+</style>
+</head>
+<body>
+<canvas id="gl"></canvas>
+<div id="underwater-tint"></div>
+
+<!-- 标题屏幕（实时 3D 神话全景作为背景） -->
+<div id="title-overlay">
+  <div class="title-header">
+    <div class="title-eyebrow">CELESTIAL SANCTUARY · VOXEL WORLD</div>
+    <h1 class="title-main">天穹神域</h1>
+    <div class="title-sub">蓬莱昆仑浮岛奇境 · 无限柏林噪声体素世界</div>
+  </div>
+  <div class="title-actions">
+    <button class="btn-enter" id="btn-enter">踏 入 神 域</button>
+    <div class="title-hints">
+      WASD 移动 · 鼠标环视 · 左键破坏 · 右键放置 · F 飞行 · E 方块库 · M 神域传送 · T 昼夜流转
+    </div>
+  </div>
+</div>
+
+<div id="loading-badge">正在凝聚天穹神域...</div>
+
+<!-- HUD -->
+<div id="hud" class="hidden">
+  <div id="crosshair"></div>
+  <div id="hud-top-left">
+    <div class="pill"><strong id="hud-fps">60 FPS</strong><span id="hud-pos">X 0 · Y 31 · Z 39</span></div>
+    <div class="pill"><span id="hud-mode">步行模式</span><span id="hud-time">正午 12:00</span><span id="hud-chunks">区块 0</span></div>
+  </div>
+  <div id="hud-top-right">
+    <button class="hud-btn" id="btn-fly"><kbd>F</kbd>飞行</button>
+    <button class="hud-btn" id="btn-inv"><kbd>E</kbd>方块库</button>
+    <button class="hud-btn" id="btn-tp"><kbd>M</kbd>传送</button>
+    <button class="hud-btn" id="btn-time"><kbd>T</kbd>时辰</button>
+    <button class="hud-btn" id="btn-audio"><kbd>V</kbd>音效开</button>
+    <button class="hud-btn" id="btn-hud"><kbd>H</kbd>隐藏UI</button>
+  </div>
+  <div id="landmark-banner">
+    <div class="lm-name" id="lm-name"></div>
+    <div class="lm-line"></div>
+    <div class="lm-sub" id="lm-sub"></div>
+  </div>
+  <div id="target-info"></div>
+  <div id="selected-label"></div>
+  <div id="hotbar"></div>
+</div>
+
+<div id="resume-tip">点击画面锁定鼠标 · 未锁定时亦可按住拖拽环视</div>
+
+<!-- 方块选择器 -->
+<div class="modal-backdrop" id="inv-modal">
+  <div class="modal-card">
+    <div class="modal-head">
+      <h2>神域建材与方块库</h2>
+      <button class="modal-close" data-close="inv-modal">关闭 (E / ESC)</button>
+    </div>
+    <div class="block-grid" id="block-grid"></div>
+  </div>
+</div>
+
+<!-- 传送与设置 -->
+<div class="modal-backdrop" id="tp-modal">
+  <div class="modal-card">
+    <div class="modal-head">
+      <h2>神域奇观传送与画境调节</h2>
+      <button class="modal-close" data-close="tp-modal">关闭 (M / ESC)</button>
+    </div>
+    <div class="tp-grid" id="tp-grid"></div>
+    <div class="settings-row">
+      <label>视距（区块）：<strong id="lbl-rd">6</strong>
+        <input type="range" id="opt-rd" min="4" max="8" step="1" value="6" />
+      </label>
+      <label>昼夜时刻：<strong id="lbl-time">10:30</strong>
+        <input type="range" id="opt-time" min="0" max="1" step="0.005" value="0.24" />
+      </label>
+      <label>
+        <input type="checkbox" id="opt-cycle" checked /> 自动昼夜流转
+      </label>
+      <label>
+        <input type="checkbox" id="opt-mouse-flip" /> 鼠标 Y 轴反转
+      </label>
+    </div>
+  </div>
+</div>
+
+<script>
+(() => {
+"use strict";
+
+/* =====================================================================
+ * SECTION 1: 核心常量与方块注册表
+ * ===================================================================== */
+const CHUNK_X = 16;
+const CHUNK_Z = 16;
+const CHUNK_Y = 112;
+const CHUNK_VOL = CHUNK_X * CHUNK_Z * CHUNK_Y;
+const SEA_LEVEL = 26;
+const WORLD_SEED = 20261218;
+
+const TEX_SIZE = 16;
+const TEX_PAD = 2;
+const TILE_PITCH = TEX_SIZE + TEX_PAD * 2; // 20px per tile (anti-bleed gutter)
+const ATLAS_COLS = 8;
+const ATLAS_ROWS = 8;
+const ATLAS_W = ATLAS_COLS * TILE_PITCH; // 160
+const ATLAS_H = ATLAS_ROWS * TILE_PITCH; // 160
+
+// 材质着色标志 (传入 vertex shader aMat)
+const MAT_SOLID = 0.0;
+const MAT_WATER = 1.0;
+const MAT_GLASS = 2.0;
+const MAT_EMISSIVE = 3.0;
+const MAT_FOLIAGE = 4.0;
+
+// 纹理瓦片索引
+const T = {
+  GRASS_TOP: 0, GRASS_SIDE: 1, DIRT: 2, STONE: 3, COBBLE: 4,
+  OAK_TOP: 5, OAK_SIDE: 6, OAK_PLANKS: 7, OAK_LEAVES: 8, SAND: 9,
+  SNOW: 10, WATER: 11, MARBLE: 12, MARBLE_PILLAR_TOP: 13, MARBLE_PILLAR_SIDE: 14,
+  GOLD: 15, OBSIDIAN: 16, PRISMARINE: 17, GLOWSTONE: 18, MOSSY_BRICK: 19,
+  GLASS: 20, SAKURA: 21, CLOUD: 22, JADE: 23, LAPIS: 24,
+  LAVA: 25, DEEPSLATE: 26, ROOF_TILE: 27, CRIMSON: 28, LANTERN: 29,
+  STONE_BRICK: 30, BEDROCK: 31, ICE_CRYSTAL: 32, GOLD_TRIM: 33, CARVED_SAND: 34,
+  ROOF_TOP: 35, CRIMSON_TOP: 36, LANTERN_TOP: 37,
+};
+
+// 方块 ID
+const B = {
+  AIR: 0,
+  GRASS: 1,
+  DIRT: 2,
+  STONE: 3,
+  COBBLE: 4,
+  OAK_LOG: 5,
+  OAK_PLANKS: 6,
+  OAK_LEAVES: 7,
+  SAND: 8,
+  SNOW: 9,
+  WATER: 10,
+  MARBLE: 11,
+  MARBLE_PILLAR: 12,
+  GOLD: 13,
+  OBSIDIAN: 14,
+  PRISMARINE: 15,
+  GLOWSTONE: 16,
+  MOSSY_BRICK: 17,
+  GLASS: 18,
+  SAKURA: 19,
+  CLOUD: 20,
+  JADE: 21,
+  LAPIS: 22,
+  LAVA: 23,
+  DEEPSLATE: 24,
+  ROOF_TILE: 25,
+  CRIMSON: 26,
+  LANTERN: 27,
+  STONE_BRICK: 28,
+  BEDROCK: 29,
+  ICE_CRYSTAL: 30,
+  GOLD_TRIM: 31,
+};
+
+// 方块属性定义
+// top/bot/side: 瓦片索引; opaque: 是否完全不透明遮挡邻居; translucent: 半透明pass;
+// mat: shader材质类型; light: [r,g,b] (0..15); snd: 音效类别; color: 粒子主色; placeable: 是否出现在方块库
+const BLOCK_DEF = [];
+function reg(id, name, opts) {
+  BLOCK_DEF[id] = Object.assign({
+    id, name,
+    top: 0, bot: 0, side: 0,
+    opaque: true, translucent: false, solid: true,
+    mat: MAT_SOLID, light: null, snd: "stone",
+    color: [0.7, 0.7, 0.7], placeable: true, cutout: false,
+  }, opts);
+}
+reg(B.AIR, "空气", { opaque: false, solid: false, placeable: false });
+reg(B.GRASS, "草方块", { top: T.GRASS_TOP, bot: T.DIRT, side: T.GRASS_SIDE, snd: "dirt", color: [0.42, 0.68, 0.28] });
+reg(B.DIRT, "泥土", { top: T.DIRT, bot: T.DIRT, side: T.DIRT, snd: "dirt", color: [0.54, 0.37, 0.23] });
+reg(B.STONE, "石头", { top: T.STONE, bot: T.STONE, side: T.STONE, snd: "stone", color: [0.52, 0.53, 0.54] });
+reg(B.COBBLE, "圆石", { top: T.COBBLE, bot: T.COBBLE, side: T.COBBLE, snd: "stone", color: [0.48, 0.48, 0.5] });
+reg(B.OAK_LOG, "橡木原木", { top: T.OAK_TOP, bot: T.OAK_TOP, side: T.OAK_SIDE, snd: "wood", color: [0.44, 0.31, 0.19] });
+reg(B.OAK_PLANKS, "橡木木板", { top: T.OAK_PLANKS, bot: T.OAK_PLANKS, side: T.OAK_PLANKS, snd: "wood", color: [0.68, 0.53, 0.31] });
+reg(B.OAK_LEAVES, "翡翠树叶", { top: T.OAK_LEAVES, bot: T.OAK_LEAVES, side: T.OAK_LEAVES, opaque: false, cutout: true, mat: MAT_FOLIAGE, snd: "leaf", color: [0.28, 0.58, 0.22] });
+reg(B.SAND, "金沙", { top: T.SAND, bot: T.SAND, side: T.SAND, snd: "dirt", color: [0.85, 0.78, 0.56] });
+reg(B.SNOW, "积雪", { top: T.SNOW, bot: T.SNOW, side: T.SNOW, snd: "dirt", color: [0.94, 0.96, 0.99] });
+reg(B.WATER, "灵泉水", { top: T.WATER, bot: T.WATER, side: T.WATER, opaque: false, translucent: true, solid: false, mat: MAT_WATER, snd: "water", color: [0.18, 0.58, 0.78] });
+reg(B.MARBLE, "汉白玉大理石", { top: T.MARBLE, bot: T.MARBLE, side: T.MARBLE, snd: "stone", color: [0.91, 0.89, 0.84] });
+reg(B.MARBLE_PILLAR, "神殿玉柱", { top: T.MARBLE_PILLAR_TOP, bot: T.MARBLE_PILLAR_TOP, side: T.MARBLE_PILLAR_SIDE, snd: "stone", color: [0.88, 0.86, 0.81] });
+reg(B.GOLD, "神殿金砖", { top: T.GOLD, bot: T.GOLD, side: T.GOLD, snd: "metal", color: [0.95, 0.76, 0.24] });
+reg(B.OBSIDIAN, "曜石神砖", { top: T.OBSIDIAN, bot: T.OBSIDIAN, side: T.OBSIDIAN, snd: "stone", color: [0.16, 0.12, 0.22] });
+reg(B.PRISMARINE, "海晶神砖", { top: T.PRISMARINE, bot: T.PRISMARINE, side: T.PRISMARINE, snd: "glass", color: [0.32, 0.68, 0.66] });
+reg(B.GLOWSTONE, "圣辉琉璃", { top: T.GLOWSTONE, bot: T.GLOWSTONE, side: T.GLOWSTONE, mat: MAT_EMISSIVE, light: [15, 13, 8], snd: "glass", color: [0.98, 0.82, 0.42] });
+reg(B.MOSSY_BRICK, "青苔石砖", { top: T.MOSSY_BRICK, bot: T.MOSSY_BRICK, side: T.MOSSY_BRICK, snd: "stone", color: [0.42, 0.51, 0.41] });
+reg(B.GLASS, "碧玉琉璃窗", { top: T.GLASS, bot: T.GLASS, side: T.GLASS, opaque: false, translucent: true, mat: MAT_GLASS, snd: "glass", color: [0.45, 0.84, 0.86] });
+reg(B.SAKURA, "绯樱灵叶", { top: T.SAKURA, bot: T.SAKURA, side: T.SAKURA, opaque: false, cutout: true, mat: MAT_FOLIAGE, snd: "leaf", color: [0.95, 0.66, 0.76] });
+reg(B.CLOUD, "祥云石", { top: T.CLOUD, bot: T.CLOUD, side: T.CLOUD, snd: "dirt", color: [0.95, 0.96, 1.0] });
+reg(B.JADE, "翡翠晶石", { top: T.JADE, bot: T.JADE, side: T.JADE, mat: MAT_EMISSIVE, light: [4, 15, 10], snd: "glass", color: [0.24, 0.92, 0.62] });
+reg(B.LAPIS, "星穹青金", { top: T.LAPIS, bot: T.LAPIS, side: T.LAPIS, mat: MAT_EMISSIVE, light: [3, 6, 12], snd: "metal", color: [0.16, 0.34, 0.78] });
+reg(B.LAVA, "炽炎熔岩", { top: T.LAVA, bot: T.LAVA, side: T.LAVA, mat: MAT_EMISSIVE, light: [15, 8, 2], solid: false, snd: "water", color: [0.98, 0.42, 0.08] });
+reg(B.DEEPSLATE, "深渊岩砖", { top: T.DEEPSLATE, bot: T.DEEPSLATE, side: T.DEEPSLATE, snd: "stone", color: [0.26, 0.28, 0.31] });
+reg(B.ROOF_TILE, "鎏金青瓦", { top: T.ROOF_TOP, bot: T.ROOF_TOP, side: T.ROOF_TILE, snd: "stone", color: [0.16, 0.38, 0.46] });
+reg(B.CRIMSON, "绯红神木", { top: T.CRIMSON_TOP, bot: T.CRIMSON_TOP, side: T.CRIMSON, snd: "wood", color: [0.64, 0.16, 0.15] });
+reg(B.LANTERN, "星辉宫灯", { top: T.LANTERN_TOP, bot: T.LANTERN_TOP, side: T.LANTERN, mat: MAT_EMISSIVE, light: [15, 12, 6], snd: "glass", color: [1.0, 0.78, 0.34] });
+reg(B.STONE_BRICK, "精雕石砖", { top: T.STONE_BRICK, bot: T.STONE_BRICK, side: T.STONE_BRICK, snd: "stone", color: [0.58, 0.59, 0.61] });
+reg(B.BEDROCK, "玄铁基岩", { top: T.BEDROCK, bot: T.BEDROCK, side: T.BEDROCK, snd: "stone", color: [0.2, 0.2, 0.22], placeable: false });
+reg(B.ICE_CRYSTAL, "冰晶星核", { top: T.ICE_CRYSTAL, bot: T.ICE_CRYSTAL, side: T.ICE_CRYSTAL, mat: MAT_EMISSIVE, light: [6, 12, 15], snd: "glass", color: [0.56, 0.88, 1.0] });
+reg(B.GOLD_TRIM, "鎏金回纹玉", { top: T.MARBLE, bot: T.MARBLE, side: T.GOLD_TRIM, snd: "metal", color: [0.92, 0.84, 0.62] });
+
+const DEFAULT_HOTBAR = [
+  B.GRASS, B.DIRT, B.STONE, B.COBBLE, B.MARBLE, B.GOLD, B.GLOWSTONE, B.ROOF_TILE, B.SAKURA
+];
+
+// 神话地标传送点
+const LANDMARKS = [
+  { id: "citadel", name: "永恒星辰圣殿", sub: "中庭湖心 · 十二玉柱穹顶圣境", x: 0.5, y: 32.2, z: 36.5, yaw: 0.0, pitch: 0.14, r: 22, cx: 0, cz: 0 },
+  { id: "palace", name: "九重飞檐天宫", sub: "北霄浮岛 · 银瀑悬泉之巅", x: -35.5, y: 66.2, z: -26.5, yaw: 0.0, pitch: 0.16, r: 24, cx: -36, cz: -38 },
+  { id: "tree", name: "世界之树圣岛", sub: "扶桑绯樱 · 黄金垂藤灵根", x: 35.5, y: 60.2, z: -15.5, yaw: -0.58, pitch: 0.22, r: 24, cx: 44, cz: -24 },
+  { id: "gate", name: "众神星界巨门", sub: "南极天门 · 双尊持火泰坦", x: 0.5, y: 30.2, z: 73.5, yaw: 0.0, pitch: 0.18, r: 16, cx: 0, cz: 54 },
+  { id: "obs", name: "浑天仪星象台", sub: "西天浮岛 · 青金星轨圣核", x: -39.5, y: 58.2, z: 37.5, yaw: 0.65, pitch: 0.18, r: 20, cx: -48, cz: 28 },
+  { id: "pyre", name: "炎龙黑曜石祭坛", sub: "南离浮岛 · 曜石熔火圣坛", x: 29.5, y: 56.2, z: 48.5, yaw: -0.78, pitch: 0.14, r: 20, cx: 38, cz: 40 },
+  { id: "pagoda", name: "月影五层宝塔", sub: "西岸樱林 · 朱梁鎏金飞檐", x: -24.5, y: 32.2, z: -1.5, yaw: 1.57, pitch: 0.24, r: 18, cx: -42, cz: -2 },
+  { id: "crystal", name: "翡翠水晶洞窟", sub: "东岸幽谷 · 碧玉晶簇神泉", x: 34.5, y: 31.2, z: 12.5, yaw: -1.57, pitch: 0.08, r: 18, cx: 44, cz: 12 },
+  { id: "under", name: "深渊星阵地宫", sub: "圣湖之下 · 碧玉穹顶秘殿", x: 0.5, y: 14.2, z: 7.5, yaw: 0.0, pitch: 0.08, r: 14, cx: 0, cz: 0, yMin: 8, yMax: 22 },
+];
+
+/* =====================================================================
+ * SECTION 2: 经典改进型 Perlin Noise (2D/3D) 与确定性随机
+ * ===================================================================== */
+function mulberry32(a) {
+  return function() {
+    a |= 0; a = (a + 0x6D2B79F5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+class PerlinNoise {
+  constructor(seed) {
+    const rng = mulberry32(seed);
+    const p = new Uint8Array(256);
+    for (let i = 0; i < 256; i++) p[i] = i;
+    for (let i = 255; i > 0; i--) {
+      const j = (rng() * (i + 1)) | 0;
+      const tmp = p[i]; p[i] = p[j]; p[j] = tmp;
+    }
+    this.perm = new Uint8Array(512);
+    for (let i = 0; i < 512; i++) this.perm[i] = p[i & 255];
+  }
+  static fade(t) { return t * t * t * (t * (t * 6 - 15) + 10); }
+  static lerp(a, b, t) { return a + t * (b - a); }
+  static grad2(hash, x, y) {
+    const h = hash & 7;
+    const u = h < 4 ? x : y;
+    const v = h < 4 ? y : x;
+    return ((h & 1) ? -u : u) + ((h & 2) ? -2.0 * v : 2.0 * v);
+  }
+  static grad3(hash, x, y, z) {
+    const h = hash & 15;
+    const u = h < 8 ? x : y;
+    const v = h < 4 ? y : (h === 12 || h === 14 ? x : z);
+    return ((h & 1) === 0 ? u : -u) + ((h & 2) === 0 ? v : -v);
+  }
+  noise2(x, y) {
+    const p = this.perm;
+    const X = Math.floor(x) & 255;
+    const Y = Math.floor(y) & 255;
+    const xf = x - Math.floor(x);
+    const yf = y - Math.floor(y);
+    const u = PerlinNoise.fade(xf);
+    const v = PerlinNoise.fade(yf);
+    const aa = p[p[X] + Y];
+    const ab = p[p[X] + Y + 1];
+    const ba = p[p[X + 1] + Y];
+    const bb = p[p[X + 1] + Y + 1];
+    const x1 = PerlinNoise.lerp(PerlinNoise.grad2(aa, xf, yf), PerlinNoise.grad2(ba, xf - 1, yf), u);
+    const x2 = PerlinNoise.lerp(PerlinNoise.grad2(ab, xf, yf - 1), PerlinNoise.grad2(bb, xf - 1, yf - 1), u);
+    return PerlinNoise.lerp(x1, x2, v) * 0.45; // 约归一化到 [-1, 1]
+  }
+  noise3(x, y, z) {
+    const p = this.perm;
+    const X = Math.floor(x) & 255;
+    const Y = Math.floor(y) & 255;
+    const Z = Math.floor(z) & 255;
+    const xf = x - Math.floor(x);
+    const yf = y - Math.floor(y);
+    const zf = z - Math.floor(z);
+    const u = PerlinNoise.fade(xf);
+    const v = PerlinNoise.fade(yf);
+    const w = PerlinNoise.fade(zf);
+    const A = p[X] + Y, AA = p[A] + Z, AB = p[A + 1] + Z;
+    const Bv = p[X + 1] + Y, BA = p[Bv] + Z, BB = p[Bv + 1] + Z;
+    const l1 = PerlinNoise.lerp(PerlinNoise.grad3(p[AA], xf, yf, zf), PerlinNoise.grad3(p[BA], xf - 1, yf, zf), u);
+    const l2 = PerlinNoise.lerp(PerlinNoise.grad3(p[AB], xf, yf - 1, zf), PerlinNoise.grad3(p[BB], xf - 1, yf - 1, zf), u);
+    const l3 = PerlinNoise.lerp(PerlinNoise.grad3(p[AA + 1], xf, yf, zf - 1), PerlinNoise.grad3(p[BA + 1], xf - 1, yf, zf - 1), u);
+    const l4 = PerlinNoise.lerp(PerlinNoise.grad3(p[AB + 1], xf, yf - 1, zf - 1), PerlinNoise.grad3(p[BB + 1], xf - 1, yf - 1, zf - 1), u);
+    const y1 = PerlinNoise.lerp(l1, l2, v);
+    const y2 = PerlinNoise.lerp(l3, l4, v);
+    return PerlinNoise.lerp(y1, y2, w);
+  }
+  fbm2(x, y, octaves = 4, lac = 2.0, gain = 0.5) {
+    let sum = 0, amp = 1.0, freq = 1.0, norm = 0;
+    for (let i = 0; i < octaves; i++) {
+      sum += this.noise2(x * freq, y * freq) * amp;
+      norm += amp;
+      amp *= gain;
+      freq *= lac;
+    }
+    return sum / norm;
+  }
+  ridge2(x, y, octaves = 3) {
+    let sum = 0, amp = 1.0, freq = 1.0, norm = 0;
+    for (let i = 0; i < octaves; i++) {
+      let n = 1.0 - Math.abs(this.noise2(x * freq, y * freq));
+      sum += n * n * amp;
+      norm += amp;
+      amp *= 0.5;
+      freq *= 2.05;
+    }
+    return sum / norm;
+  }
+}
+
+const perlin = new PerlinNoise(WORLD_SEED);
+const perlinBiome = new PerlinNoise(WORLD_SEED + 777);
+const perlinDetail = new PerlinNoise(WORLD_SEED + 1337);
+
+function hash2(x, z) {
+  let h = Math.imul(x, 374761393) + Math.imul(z, 668265263) + WORLD_SEED;
+  h = Math.imul(h ^ (h >>> 13), 1274126177);
+  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+}
+function hash3(x, y, z) {
+  let h = Math.imul(x, 374761393) + Math.imul(y, 668265263) + Math.imul(z, 2147483647) + WORLD_SEED;
+  h = Math.imul(h ^ (h >>> 13), 1274126177);
+  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+}
+function smoothstep(edge0, edge1, x) {
+  const t = Math.max(0, Math.min(1, (x - edge0) / (edge1 - edge0)));
+  return t * t * (3 - 2 * t);
+}
+function clamp(v, lo, hi) { return v < lo ? lo : (v > hi ? hi : v); }
+
+/* =====================================================================
+ * SECTION 3: 程序化 16×16 经典像素纹理图集生成器（带 2px 护边防渗色）
+ * ===================================================================== */
+function clampByte(v) { return v < 0 ? 0 : (v > 255 ? 255 : v | 0); }
+
+function buildTextureAtlas() {
+  const canvas = document.createElement("canvas");
+  canvas.width = ATLAS_W;
+  canvas.height = ATLAS_H;
+  const ctx = canvas.getContext("2d");
+  const rawTiles = []; // 保存 16x16 ImageData 用于快捷栏等距缩略图
+
+  function paintTile(idx, fn) {
+    const off = document.createElement("canvas");
+    off.width = TEX_SIZE; off.height = TEX_SIZE;
+    const octx = off.getContext("2d");
+    const img = octx.createImageData(TEX_SIZE, TEX_SIZE);
+    const d = img.data;
+    const rand = (x, y, s = 0) => {
+      let h = Math.imul(x + idx * 31, 374761393) + Math.imul(y + s * 17, 668265263) + idx * 911;
+      h = Math.imul(h ^ (h >>> 13), 1274126177);
+      return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+    };
+    const px = (x, y, r, g, b, a = 255) => {
+      const i = (y * TEX_SIZE + x) * 4;
+      d[i] = clampByte(r); d[i + 1] = clampByte(g); d[i + 2] = clampByte(b); d[i + 3] = clampByte(a);
+    };
+    for (let y = 0; y < TEX_SIZE; y++) {
+      for (let x = 0; x < TEX_SIZE; x++) {
+        fn(x, y, px, rand);
+      }
+    }
+    octx.putImageData(img, 0, 0);
+    rawTiles[idx] = off;
+
+    // 写入图集并四周复制 2px 边缘像素以防采样渗色
+    const col = idx % ATLAS_COLS;
+    const row = (idx / ATLAS_COLS) | 0;
+    const ox = col * TILE_PITCH;
+    const oy = row * TILE_PITCH;
+    ctx.drawImage(off, ox + TEX_PAD, oy + TEX_PAD);
+    // 左/右边缘复制
+    ctx.drawImage(off, 0, 0, 1, TEX_SIZE, ox, oy + TEX_PAD, TEX_PAD, TEX_SIZE);
+    ctx.drawImage(off, TEX_SIZE - 1, 0, 1, TEX_SIZE, ox + TEX_PAD + TEX_SIZE, oy + TEX_PAD, TEX_PAD, TEX_SIZE);
+    // 上/下边缘复制
+    ctx.drawImage(off, 0, 0, TEX_SIZE, 1, ox + TEX_PAD, oy, TEX_SIZE, TEX_PAD);
+    ctx.drawImage(off, 0, TEX_SIZE - 1, TEX_SIZE, 1, ox + TEX_PAD, oy + TEX_PAD + TEX_SIZE, TEX_SIZE, TEX_PAD);
+    // 四角
+    ctx.drawImage(off, 0, 0, 1, 1, ox, oy, TEX_PAD, TEX_PAD);
+    ctx.drawImage(off, TEX_SIZE - 1, 0, 1, 1, ox + TEX_PAD + TEX_SIZE, oy, TEX_PAD, TEX_PAD);
+    ctx.drawImage(off, 0, TEX_SIZE - 1, 1, 1, ox, oy + TEX_PAD + TEX_SIZE, TEX_PAD, TEX_PAD);
+    ctx.drawImage(off, TEX_SIZE - 1, TEX_SIZE - 1, 1, 1, ox + TEX_PAD + TEX_SIZE, oy + TEX_PAD + TEX_SIZE, TEX_PAD, TEX_PAD);
+  }
+
+  // 0: 草方块顶面（经典翠绿斑驳像素）
+  paintTile(T.GRASS_TOP, (x, y, px, r) => {
+    const n = r(x, y, 1) * 0.7 + r((x >> 1), (y >> 1), 2) * 0.3;
+    const v = n * 38 - 18;
+    const tip = r(x, y, 3) > 0.86 ? 12 : 0;
+    px(x, y, 92 + v + tip * 0.5, 162 + v + tip, 58 + v * 0.5);
+  });
+  // 1: 草方块侧面（垂落草边 + 泥土颗粒）
+  paintTile(T.GRASS_SIDE, (x, y, px, r) => {
+    const lip = 3 + ((Math.sin(x * 1.45) * 1.3 + r(x, 0, 9) * 2.1) | 0);
+    if (y <= lip) {
+      const n = r(x, y, 2) * 28 - 14;
+      const shade = y === lip ? -18 : (y === 0 ? 12 : 0);
+      px(x, y, 88 + n + shade * 0.5, 158 + n + shade, 55 + n * 0.5);
+    } else if (y === lip + 1 && r(x, y, 4) > 0.45) {
+      px(x, y, 76, 52, 32);
+    } else {
+      const n = r(x, y, 5) * 32 - 16;
+      const peb = r(x, y, 6) > 0.9 ? 22 : (r(x, y, 7) < 0.08 ? -20 : 0);
+      px(x, y, 134 + n + peb, 92 + n * 0.8 + peb * 0.8, 59 + n * 0.6 + peb * 0.6);
+    }
+  });
+  // 2: 泥土
+  paintTile(T.DIRT, (x, y, px, r) => {
+    const n = r(x, y, 1) * 34 - 17;
+    const peb = r(x, y, 3) > 0.89 ? 26 : (r(x, y, 4) < 0.1 ? -18 : 0);
+    px(x, y, 134 + n + peb, 92 + n * 0.78 + peb * 0.75, 59 + n * 0.6 + peb * 0.65);
+  });
+  // 3: 石头（横纹岩层 + 经典斑驳灰）
+  paintTile(T.STONE, (x, y, px, r) => {
+    const band = Math.sin(y * 0.9 + r(x >> 2, y, 1) * 1.4) * 6;
+    const n = r(x, y, 2) * 26 - 13 + band;
+    const crack = (r(x, y, 3) < 0.07) ? -18 : (r(x, y, 4) > 0.94 ? 14 : 0);
+    const b = 128 + n + crack;
+    px(x, y, b, b + 1, b + 3);
+  });
+  // 4: 圆石（经典鹅卵石砌纹）
+  paintTile(T.COBBLE, (x, y, px, r) => {
+    const row = (y / 4) | 0;
+    const sx = (x + (row & 1) * 3) % 6;
+    const sy = y % 4;
+    const mortar = sx === 0 || sy === 0 || (row % 2 === 0 && x === 15 && sy > 0);
+    if (mortar) {
+      const n = r(x, y, 1) * 16 - 8;
+      px(x, y, 74 + n, 74 + n, 78 + n);
+    } else {
+      const cell = r(((x + (row & 1) * 3) / 6) | 0, row, 5) * 26 - 12;
+      const bevel = (sx === 1 || sy === 1) ? 16 : (sx === 5 || sy === 3 ? -12 : 0);
+      const n = r(x, y, 2) * 18 - 9;
+      const v = 122 + cell + bevel + n;
+      px(x, y, v, v, v + 2);
+    }
+  });
+  // 5: 橡木原木顶（年轮）
+  paintTile(T.OAK_TOP, (x, y, px, r) => {
+    const dx = x - 7.5, dy = y - 7.5;
+    const dist = Math.hypot(dx, dy);
+    if (Math.max(Math.abs(dx), Math.abs(dy)) > 6.4) {
+      const n = r(x, y, 1) * 18 - 9;
+      px(x, y, 86 + n, 60 + n * 0.7, 36 + n * 0.5);
+    } else {
+      const ring = Math.sin(dist * 2.6) > 0.15 ? -18 : 10;
+      const n = r(x, y, 2) * 12 - 6;
+      px(x, y, 166 + ring + n, 128 + ring * 0.8 + n, 78 + ring * 0.6 + n * 0.6);
+    }
+  });
+  // 6: 橡木原木侧（竖向粗树皮）
+  paintTile(T.OAK_SIDE, (x, y, px, r) => {
+    const groove = Math.sin(x * 1.9 + r(x, y >> 2, 1) * 2.1) * 15;
+    const n = r(x, y, 2) * 18 - 9;
+    const knot = (x % 5 === 2 && y % 7 === 3) ? -22 : 0;
+    px(x, y, 98 + groove + n + knot, 69 + groove * 0.72 + n * 0.7 + knot, 42 + groove * 0.5 + n * 0.5);
+  });
+  // 7: 橡木木板
+  paintTile(T.OAK_PLANKS, (x, y, px, r) => {
+    const py = y % 4;
+    const row = (y / 4) | 0;
+    const seam = py === 0 || (x === ((row * 5 + 3) & 15));
+    const n = r(x, y, 1) * 14 - 7 + Math.sin(x * 0.7 + row * 1.7) * 8;
+    const s = seam ? -34 : (py === 1 ? 10 : 0);
+    px(x, y, 174 + n + s, 134 + n * 0.8 + s * 0.8, 78 + n * 0.6 + s * 0.5);
+  });
+  // 8: 翡翠树叶（Alpha 镂空经典方块叶）
+  paintTile(T.OAK_LEAVES, (x, y, px, r) => {
+    const edge = r(x, y, 1);
+    const clump = r(x >> 1, y >> 1, 2);
+    if (edge < 0.22 && clump < 0.62) { px(x, y, 0, 0, 0, 0); return; }
+    const v = edge * 36 - 14 + (clump > 0.6 ? 16 : -10);
+    px(x, y, 52 + v * 0.6, 138 + v, 44 + v * 0.45, 255);
+  });
+  // 9: 金沙
+  paintTile(T.SAND, (x, y, px, r) => {
+    const wave = Math.sin(y * 0.9 + x * 0.35) * 6;
+    const n = r(x, y, 1) * 24 - 12 + wave;
+    px(x, y, 224 + n, 206 + n * 0.9, 146 + n * 0.75);
+  });
+  // 10: 积雪
+  paintTile(T.SNOW, (x, y, px, r) => {
+    const n = r(x, y, 1) * 16 - 8;
+    const spark = r(x, y, 3) > 0.92 ? 12 : 0;
+    px(x, y, 236 + n + spark, 244 + n + spark, 252 + n);
+  });
+  // 11: 灵泉水
+  paintTile(T.WATER, (x, y, px, r) => {
+    const w = Math.sin((x + y * 0.6) * 0.8) * 18 + Math.cos((x * 0.5 - y) * 0.9) * 12;
+    const n = r(x, y, 2) * 14 - 7;
+    const foam = w > 22 ? 32 : 0;
+    px(x, y, 36 + w * 0.5 + foam, 138 + w + foam, 186 + w * 0.8 + foam, 198);
+  });
+  // 12: 汉白玉大理石
+  paintTile(T.MARBLE, (x, y, px, r) => {
+    const vein = Math.abs(Math.sin((x * 0.48 + y * 0.36) + r(x >> 2, y >> 2, 3) * 1.6));
+    const vLine = vein < 0.12 ? -24 : (vein < 0.2 ? -10 : 0);
+    const border = (x === 0 || y === 0 || x === 15 || y === 15) ? -14 : 0;
+    const n = r(x, y, 1) * 8 - 4;
+    px(x, y, 236 + vLine + border + n, 232 + vLine + border + n, 222 + vLine * 0.8 + border + n);
+  });
+  // 13: 大理石柱顶面
+  paintTile(T.MARBLE_PILLAR_TOP, (x, y, px, r) => {
+    const d = Math.max(Math.abs(x - 7.5), Math.abs(y - 7.5));
+    const ring = (Math.abs(d - 6.5) < 0.6 || Math.abs(d - 3.5) < 0.6) ? -22 : 0;
+    const gold = Math.abs(d - 5.0) < 0.6;
+    if (gold) { px(x, y, 218, 178, 86); return; }
+    const n = r(x, y, 1) * 10 - 5;
+    px(x, y, 234 + ring + n, 229 + ring + n, 218 + ring + n);
+  });
+  // 14: 大理石柱侧面（古典凹槽）
+  paintTile(T.MARBLE_PILLAR_SIDE, (x, y, px, r) => {
+    if (y === 0 || y === 15) { px(x, y, 224, 184, 88); return; }
+    const flute = Math.sin((x / 16) * Math.PI * 8);
+    const shade = flute * 22 + (y === 1 || y === 14 ? -12 : 0);
+    const n = r(x, y, 2) * 6 - 3;
+    px(x, y, 230 + shade + n, 225 + shade + n, 214 + shade + n);
+  });
+  // 15: 神殿金砖
+  paintTile(T.GOLD, (x, y, px, r) => {
+    const b = Math.max(Math.abs(x - 7.5), Math.abs(y - 7.5));
+    let sh = 0;
+    if (x === 0 || y === 0) sh = 26;
+    else if (x === 15 || y === 15) sh = -42;
+    else if (Math.abs(b - 5.5) < 0.6) sh = -24;
+    else if (Math.abs(x - y) < 1.2 && x < 11 && x > 4) sh = 22;
+    const n = r(x, y, 2) * 14 - 7;
+    px(x, y, 240 + sh + n * 0.5, 192 + sh + n * 0.7, 52 + sh * 0.5 + n);
+  });
+  // 16: 曜石神砖
+  paintTile(T.OBSIDIAN, (x, y, px, r) => {
+    const n = r(x, y, 1) * 18 - 9;
+    const purp = r(x, y, 4) > 0.8 ? 24 : 0;
+    const border = (x === 0 || y === 0 || x === 15 || y === 15) ? -12 : (x % 8 === 0 || y % 8 === 0 ? -10 : 0);
+    px(x, y, 32 + n + purp * 0.7 + border, 22 + n * 0.7 + border, 48 + n + purp + border);
+  });
+  // 17: 海晶神砖
+  paintTile(T.PRISMARINE, (x, y, px, r) => {
+    const seam = (y % 8 === 0) || ((x + ((y >> 3) & 1) * 4) % 8 === 0);
+    const n = Math.sin((x + y) * 0.7) * 12 + (r(x, y, 2) * 18 - 9);
+    const s = seam ? -34 : 0;
+    px(x, y, 64 + n * 0.7 + s, 162 + n + s, 158 + n * 0.9 + s);
+  });
+  // 18: 圣辉琉璃（暖琥珀发光晶格）
+  paintTile(T.GLOWSTONE, (x, y, px, r) => {
+    const core = Math.hypot(x - 7.5, y - 7.5) / 10;
+    const cell = r(x >> 1, y >> 1, 5);
+    const n = r(x, y, 1) * 20 - 10;
+    const bright = (1 - core * 0.4) * 32 + (cell > 0.55 ? 24 : -18);
+    px(x, y, 248 + bright * 0.3 + n * 0.3, 196 + bright + n, 92 + bright * 1.1 + n);
+  });
+  // 19: 青苔石砖
+  paintTile(T.MOSSY_BRICK, (x, y, px, r) => {
+    const row = (y / 4) | 0;
+    const seam = (y % 4 === 0) || ((x + (row & 1) * 4) % 8 === 0);
+    const moss = r(x >> 1, y >> 1, 9) > 0.52 && (y % 4 <= 1 || r(x, y, 3) > 0.6);
+    if (moss) {
+      const n = r(x, y, 2) * 24 - 12;
+      px(x, y, 74 + n, 128 + n, 60 + n * 0.6);
+    } else {
+      const s = seam ? -28 : 0;
+      const n = r(x, y, 1) * 18 - 9;
+      px(x, y, 124 + n + s, 128 + n + s, 124 + n + s);
+    }
+  });
+  // 20: 碧玉琉璃窗（精致金青窗格半透明）
+  paintTile(T.GLASS, (x, y, px, r) => {
+    const frame = x === 0 || y === 0 || x === 15 || y === 15;
+    const lattice = (x === 7 || x === 8 || y === 7 || y === 8) && ((x >= 2 && x <= 13) && (y >= 2 && y <= 13));
+    const corner = (x <= 2 || x >= 13) && (y <= 2 || y >= 13);
+    if (frame) { px(x, y, 218, 186, 98, 245); return; }
+    if (lattice) { px(x, y, 168, 204, 178, 224); return; }
+    if (corner) { px(x, y, 88, 198, 208, 210); return; }
+    const diag = Math.abs(x - y) === 4 || (x + y === 11 && x > 2 && x < 7);
+    if (diag) { px(x, y, 228, 252, 255, 168); return; }
+    const grad = (x + y) * 1.4;
+    px(x, y, 84 + grad * 0.5, 196 + grad * 0.6, 212 + grad * 0.4, 118);
+  });
+  // 21: 绯樱灵叶（Alpha 镂空粉白花瓣）
+  paintTile(T.SAKURA, (x, y, px, r) => {
+    const e = r(x, y, 1);
+    const clump = r(x >> 1, y >> 1, 2);
+    if (e < 0.22 && clump < 0.6) { px(x, y, 0, 0, 0, 0); return; }
+    const white = e > 0.78 ? 28 : 0;
+    const deep = clump < 0.3 ? -22 : 0;
+    px(x, y, 242 + white * 0.4 + deep * 0.5, 162 + white + deep, 192 + white + deep * 0.6, 255);
+  });
+  // 22: 祥云石
+  paintTile(T.CLOUD, (x, y, px, r) => {
+    const w = Math.sin(x * 0.55) * 6 + Math.cos(y * 0.65) * 6;
+    const n = r(x, y, 2) * 10 - 5;
+    px(x, y, 242 + w * 0.6 + n, 245 + w * 0.6 + n, 252 + w * 0.4 + n);
+  });
+  // 23: 翡翠晶石（发光碧绿晶面）
+  paintTile(T.JADE, (x, y, px, r) => {
+    const facet = Math.abs(x - y * 0.7 - 3) < 2.1 || Math.abs((15 - x) - y * 0.8) < 1.8;
+    const edge = x === 0 || y === 0 || x === 15 || y === 15;
+    const n = r(x, y, 1) * 18 - 9;
+    const f = facet ? 48 : 0;
+    const b = edge ? -26 : 0;
+    px(x, y, 36 + f * 0.9 + n + b, 214 + f * 0.6 + n + b, 146 + f * 0.7 + n + b);
+  });
+  // 24: 星穹青金（深蓝金星纹）
+  paintTile(T.LAPIS, (x, y, px, r) => {
+    const star = (x === 7 && y === 7) || (x === 8 && y === 7) || (x === 7 && y === 8) ||
+                 (x === 3 && y === 4) || (x === 12 && y === 11) || (x === 12 && y === 3) || (x === 3 && y === 12);
+    const frame = (x === 0 || y === 0 || x === 15 || y === 15);
+    if (star) { px(x, y, 255, 224, 118); return; }
+    if (frame) { px(x, y, 198, 162, 72); return; }
+    const n = r(x, y, 1) * 20 - 10;
+    const swirl = Math.sin(x * 0.65 + y * 0.45) * 14;
+    px(x, y, 28 + swirl * 0.4 + n, 64 + swirl * 0.8 + n, 168 + swirl + n);
+  });
+  // 25: 炽炎熔岩
+  paintTile(T.LAVA, (x, y, px, r) => {
+    const v = Math.sin(x * 0.6 + Math.cos(y * 0.55) * 2.1) + Math.cos(y * 0.7 + x * 0.4);
+    const n = r(x, y, 2) * 0.45;
+    if (v + n > 0.75) px(x, y, 255, 226, 98);
+    else if (v + n > -0.1) px(x, y, 245, 118, 22);
+    else px(x, y, 168, 38, 12);
+  });
+  // 26: 深渊岩砖
+  paintTile(T.DEEPSLATE, (x, y, px, r) => {
+    const row = (y / 4) | 0;
+    const seam = y % 4 === 0 || ((x + (row & 1) * 4) % 8 === 0);
+    const s = seam ? -22 : 0;
+    const n = r(x, y, 1) * 14 - 7;
+    px(x, y, 64 + n + s, 68 + n + s, 78 + n + s);
+  });
+  // 27: 鎏金青瓦侧面（东方黛青琉璃瓦与金脊）
+  paintTile(T.ROOF_TILE, (x, y, px, r) => {
+    const rib = Math.sin(x * 1.57) * 16;
+    const tier = y % 5;
+    const n = r(x, y, 2) * 10 - 5;
+    if (y === 0 || y === 15) { px(x, y, 232, 188, 78); return; }
+    if (tier === 0) { px(x, y, 22, 58, 74); return; }
+    px(x, y, 32 + rib * 0.6 + n, 98 + rib + n, 122 + rib * 1.1 + n);
+  });
+  // 35: 鎏金青瓦顶面
+  paintTile(T.ROOF_TOP, (x, y, px, r) => {
+    const ridge = (x % 4 === 0) ? 20 : ((x % 4 === 2) ? -14 : 0);
+    const tier = y % 8 === 0 ? -24 : 0;
+    const n = r(x, y, 3) * 10 - 5;
+    px(x, y, 30 + ridge * 0.6 + tier + n, 96 + ridge + tier + n, 118 + ridge + tier + n);
+  });
+  // 28: 绯红神木侧面
+  paintTile(T.CRIMSON, (x, y, px, r) => {
+    if (y === 0 || y === 15) { px(x, y, 218, 174, 72); return; }
+    const grain = Math.sin(x * 1.2 + r(x, y >> 2, 1) * 1.5) * 10;
+    const n = r(x, y, 2) * 12 - 6;
+    px(x, y, 162 + grain + n, 38 + grain * 0.35 + n * 0.5, 36 + grain * 0.35 + n * 0.5);
+  });
+  // 36: 绯红神木顶
+  paintTile(T.CRIMSON_TOP, (x, y, px, r) => {
+    const n = r(x, y, 1) * 14 - 7;
+    px(x, y, 148 + n, 34 + n * 0.4, 32 + n * 0.4);
+  });
+  // 29: 星辉宫灯侧面
+  paintTile(T.LANTERN, (x, y, px, r) => {
+    const frame = x <= 1 || x >= 14 || y <= 1 || y >= 14;
+    const bar = x === 7 || x === 8 || y === 7 || y === 8;
+    if (frame) { px(x, y, 144, 34, 28); return; }
+    if (bar) { px(x, y, 198, 152, 54); return; }
+    const glow = (1 - Math.hypot(x - 7.5, y - 7.5) / 9) * 32;
+    px(x, y, 255, 214 + glow, 112 + glow * 1.8);
+  });
+  // 37: 宫灯顶
+  paintTile(T.LANTERN_TOP, (x, y, px, r) => {
+    const b = Math.max(Math.abs(x - 7.5), Math.abs(y - 7.5));
+    if (b > 5.5) px(x, y, 128, 30, 26);
+    else if (b > 3.2) px(x, y, 224, 178, 72);
+    else px(x, y, 255, 228, 142);
+  });
+  // 30: 精雕石砖
+  paintTile(T.STONE_BRICK, (x, y, px, r) => {
+    const row = (y / 8) | 0;
+    const seam = y % 8 === 0 || ((x + (row & 1) * 8) % 16 === 0);
+    const bevel = y % 8 === 1 ? 14 : (y % 8 === 7 ? -14 : 0);
+    const n = r(x, y, 2) * 16 - 8;
+    const s = seam ? -34 : 0;
+    const v = 148 + n + bevel + s;
+    px(x, y, v, v + 1, v + 3);
+  });
+  // 31: 玄铁基岩
+  paintTile(T.BEDROCK, (x, y, px, r) => {
+    const n = r(x, y, 1) * 58;
+    px(x, y, 32 + n, 32 + n, 38 + n);
+  });
+  // 32: 冰晶星核
+  paintTile(T.ICE_CRYSTAL, (x, y, px, r) => {
+    const d = Math.hypot(x - 7.5, y - 7.5);
+    const ray = Math.abs(x - 7.5) < 1.2 || Math.abs(y - 7.5) < 1.2 || Math.abs(Math.abs(x - 7.5) - Math.abs(y - 7.5)) < 1.1;
+    const n = r(x, y, 1) * 18 - 9;
+    const bright = (ray ? 48 : 0) + (1 - d / 11) * 42;
+    px(x, y, 128 + bright + n * 0.5, 212 + bright * 0.5 + n * 0.5, 255);
+  });
+  // 33: 鎏金回纹玉
+  paintTile(T.GOLD_TRIM, (x, y, px, r) => {
+    const topBot = y <= 1 || y >= 14;
+    const fret = (y === 4 || y === 11) || (y >= 4 && y <= 11 && (x % 4 === 0)) || (y === 7 && x % 4 === 2);
+    if (topBot || fret) {
+      const n = r(x, y, 2) * 14 - 7;
+      px(x, y, 232 + n, 188 + n, 76 + n * 0.5);
+    } else {
+      const n = r(x, y, 1) * 8 - 4;
+      px(x, y, 232 + n, 226 + n, 214 + n);
+    }
+  });
+  // 34: 备用雕砂岩
+  paintTile(T.CARVED_SAND, (x, y, px, r) => {
+    const n = r(x, y, 1) * 14 - 7;
+    px(x, y, 218 + n, 194 + n, 134 + n);
+  });
+
+  // 生成 UV 查找函数（严格内缩半个像素避开边缘采样误差）
+  function tileUV(idx) {
+    const col = idx % ATLAS_COLS;
+    const row = (idx / ATLAS_COLS) | 0;
+    const u0 = (col * TILE_PITCH + TEX_PAD) / ATLAS_W;
+    const v0 = (row * TILE_PITCH + TEX_PAD) / ATLAS_H;
+    const u1 = (col * TILE_PITCH + TEX_PAD + TEX_SIZE) / ATLAS_W;
+    const v1 = (row * TILE_PITCH + TEX_PAD + TEX_SIZE) / ATLAS_H;
+    return [u0, v0, u1, v1];
+  }
+  const tileUVs = [];
+  for (let i = 0; i < 40; i++) tileUVs.push(tileUV(i));
+
+  // 为快捷栏与方块库生成经典 3D 等距方块图标 Canvas
+  function makeBlockIcon(blockId) {
+    const def = BLOCK_DEF[blockId];
+    const c = document.createElement("canvas");
+    c.width = 48; c.height = 48;
+    const g = c.getContext("2d");
+    g.imageSmoothingEnabled = false;
+    const topImg = rawTiles[def.top];
+    const sideImg = rawTiles[def.side];
+
+    // 顶面菱形
+    g.save();
+    g.setTransform(1, 0.5, -1, 0.5, 24, 5);
+    g.drawImage(topImg, 0, 0, 16, 16, 0, 0, 19, 19);
+    g.fillStyle = "rgba(255,255,255,0.08)";
+    g.fillRect(0, 0, 19, 19);
+    g.restore();
+    // 左侧面
+    g.save();
+    g.setTransform(1, 0.5, 0, 1.08, 5, 14.5);
+    g.drawImage(sideImg, 0, 0, 16, 16, 0, 0, 19, 19);
+    g.fillStyle = "rgba(0,0,0,0.14)";
+    g.fillRect(0, 0, 19, 19);
+    g.restore();
+    // 右侧面
+    g.save();
+    g.setTransform(1, -0.5, 0, 1.08, 24, 24);
+    g.drawImage(sideImg, 0, 0, 16, 16, 0, 0, 19, 19);
+    g.fillStyle = "rgba(0,0,0,0.32)";
+    g.fillRect(0, 0, 19, 19);
+    g.restore();
+    return c;
+  }
+
+  return { canvas, rawTiles, tileUVs, makeBlockIcon };
+}
+
+/* =====================================================================
+ * SECTION 4: 地形高度函数与「天穹神域 · 蓬莱昆仑」神话建筑蓝图预烘焙
+ * ===================================================================== */
+function getNaturalHeight(x, z) {
+  // 域扭曲 (Domain Warping) 让山脉曲线更磅礴自然
+  const wx = x + perlin.noise2(x * 0.012, z * 0.012) * 18;
+  const wz = z + perlin.noise2(x * 0.012 + 40, z * 0.012 - 25) * 18;
+
+  const base = perlin.fbm2(wx * 0.011, wz * 0.011, 4, 2.05, 0.48);
+  const hills = perlin.ridge2(wx * 0.0085 + 100, wz * 0.0085 - 70, 3);
+  const detail = perlinDetail.fbm2(x * 0.045, z * 0.045, 2, 2.0, 0.5) * 2.2;
+  let h = 28 + base * 14 + Math.max(0, hills - 0.35) * 28 + detail;
+
+  // 在中心半径 r < 96 范围内平滑塑造成「镜面圣湖 + 四象仙山环抱盆地」
+  const r = Math.hypot(x, z);
+  if (r < 110) {
+    const tRing = smoothstep(50, 74, r); // 湖岸线 ~52..62
+    const lakeBed = 17.5 + perlinDetail.noise2(x * 0.06, z * 0.06) * 2.2;
+    const basinOuter = 30.5 + hills * 24 + base * 8;
+    let sanctH = lakeBed * (1 - tRing) + basinOuter * tRing;
+
+    // 中央湖心圣殿小岛 (r < 22)
+    if (r < 26) {
+      const island = 1 - smoothstep(14, 23, r);
+      sanctH = Math.max(sanctH, 17.5 * (1 - island) + 27.6 * island);
+    }
+    // 南端星界巨门与前庭台地 (x: -16..16, z: 42..78)
+    const gateMask = (1 - smoothstep(10, 20, Math.abs(x))) * (1 - smoothstep(14, 24, Math.abs(z - 58)));
+    sanctH = sanctH * (1 - gateMask) + 29.0 * gateMask;
+
+    // 西岸月影宝塔台地 (x: -42, z: -2)
+    const pagodaD = Math.hypot(x + 42, z + 2);
+    const pagMask = 1 - smoothstep(12, 22, pagodaD);
+    sanctH = sanctH * (1 - pagMask) + 30.0 * pagMask;
+
+    // 东岸翡翠水晶山丘 (x: 44, z: 12)
+    const crysD = Math.hypot(x - 46, z - 12);
+    if (crysD < 26) {
+      const hill = (1 - smoothstep(6, 25, crysD)) * 18;
+      sanctH = Math.max(sanctH, 27 + hill);
+    }
+
+    // 北侧仙山屏障（衬托浮空天宫，留出绝美山势）
+    if (z < -42) {
+      const mtn = smoothstep(-42, -74, z) * (1 - smoothstep(45, 95, Math.abs(x)));
+      sanctH += mtn * (16 + hills * 16);
+    }
+
+    const blend = smoothstep(82, 110, r);
+    h = sanctH * (1 - blend) + h * blend;
+  }
+
+  return clamp(Math.round(h), 4, CHUNK_Y - 12);
+}
+
+// 确定性神话结构稀疏覆盖表: Map<chunkKey, Array<packedInt>>
+// packedInt = (blockId << 16) | localIdx (localIdx = y * 256 + z * 16 + x)
+const structureChunks = new Map();
+function chunkKey(cx, cz) { return `${cx},${cz}`; }
+
+function buildMythologicalStructures() {
+  const tmp = new Map(); // 临时写入去重 Map<worldIdxOrStr> -> 分 chunk 的 Uint8Map 更快更省!
+  const chunkDraft = new Map(); // key -> { blocks: Uint8Array(CHUNK_VOL), mask: Uint8Array(CHUNK_VOL) }
+
+  function setB(wx, wy, wz, id) {
+    const x = wx | 0, y = wy | 0, z = wz | 0;
+    if (y < 1 || y >= CHUNK_Y - 1) return;
+    if (x < -96 || x >= 96 || z < -96 || z >= 96) return;
+    const cx = Math.floor(x / CHUNK_X);
+    const cz = Math.floor(z / CHUNK_Z);
+    const lx = x - cx * CHUNK_X;
+    const lz = z - cz * CHUNK_Z;
+    const key = chunkKey(cx, cz);
+    let d = chunkDraft.get(key);
+    if (!d) {
+      d = { blocks: new Uint8Array(CHUNK_VOL), mask: new Uint8Array(CHUNK_VOL) };
+      chunkDraft.set(key, d);
+    }
+    const idx = (y << 8) | (lz << 4) | lx;
+    d.blocks[idx] = id;
+    d.mask[idx] = 1;
+  }
+  function box(x0, y0, z0, x1, y1, z1, id) {
+    const ax = Math.min(x0, x1) | 0, bx = Math.max(x0, x1) | 0;
+    const ay = Math.min(y0, y1) | 0, by = Math.max(y0, y1) | 0;
+    const az = Math.min(z0, z1) | 0, bz = Math.max(z0, z1) | 0;
+    for (let y = ay; y <= by; y++)
+      for (let z = az; z <= bz; z++)
+        for (let x = ax; x <= bx; x++) setB(x, y, z, id);
+  }
+  function cyl(cx, cz, y0, y1, r, id, hollow = false) {
+    const ri = Math.ceil(r);
+    const r2 = r * r;
+    const ri2 = (r - 1.1) * (r - 1.1);
+    for (let y = y0 | 0; y <= (y1 | 0); y++) {
+      for (let dz = -ri; dz <= ri; dz++) {
+        for (let dx = -ri; dx <= ri; dx++) {
+          const d2 = dx * dx + dz * dz;
+          if (d2 <= r2 && (!hollow || d2 >= ri2)) setB(cx + dx, y, cz + dz, id);
+        }
+      }
+    }
+  }
+  function octDisc(cx, cz, y, r, id, borderId = null) {
+    const ri = Math.ceil(r);
+    for (let dz = -ri; dz <= ri; dz++) {
+      for (let dx = -ri; dx <= ri; dx++) {
+        const ax = Math.abs(dx), az = Math.abs(dz);
+        const m = Math.max(ax, az, (ax + az) * 0.72);
+        if (m <= r) {
+          if (borderId !== null && m > r - 1.15) setB(cx + dx, y, cz + dz, borderId);
+          else setB(cx + dx, y, cz + dz, id);
+        }
+      }
+    }
+  }
+  function sphere(cx, cy, cz, r, id, hollow = false) {
+    const ri = Math.ceil(r);
+    const r2 = r * r;
+    const inner2 = Math.max(0, r - 1.2) ** 2;
+    for (let dy = -ri; dy <= ri; dy++)
+      for (let dz = -ri; dz <= ri; dz++)
+        for (let dx = -ri; dx <= ri; dx++) {
+          const d2 = dx * dx + dy * dy + dz * dz;
+          if (d2 <= r2 && (!hollow || d2 >= inner2)) setB(cx + dx, cy + dy, cz + dz, id);
+        }
+  }
+  function line3D(x0, y0, z0, x1, y1, z1, id, thick = 0) {
+    const steps = Math.max(1, Math.ceil(Math.hypot(x1 - x0, y1 - y0, z1 - z0) * 1.4));
+    for (let i = 0; i <= steps; i++) {
+      const t = i / steps;
+      const x = Math.round(x0 + (x1 - x0) * t);
+      const y = Math.round(y0 + (y1 - y0) * t);
+      const z = Math.round(z0 + (z1 - z0) * t);
+      if (thick <= 0) setB(x, y, z, id);
+      else box(x - thick, y - thick, z - thick, x + thick, y + thick, z + thick, id);
+    }
+  }
+  // 东方飞檐屋顶层 helper
+  function buildEaveRoof(cx, cz, baseY, halfW, height, roofMat, trimMat, ridgeMat) {
+    for (let h = 0; h <= height; h++) {
+      const w = Math.max(1, halfW - h);
+      const y = baseY + h;
+      for (let dz = -w; dz <= w; dz++) {
+        for (let dx = -w; dx <= w; dx++) {
+          const edgeX = Math.abs(dx) === w;
+          const edgeZ = Math.abs(dz) === w;
+          const onDiag = Math.abs(Math.abs(dx) - Math.abs(dz)) <= 0 && w >= 2;
+          if (edgeX || edgeZ || h === height) {
+            if (edgeX && edgeZ && h === 0) {
+              // 四角飞檐翘角！
+              setB(cx + dx, y, cz + dz, trimMat);
+              const ox = Math.sign(dx), oz = Math.sign(dz);
+              setB(cx + dx + ox, y + 1, cz + dz + oz, trimMat);
+              setB(cx + dx + ox * 2, y + 2, cz + dz + oz * 2, trimMat);
+              setB(cx + dx + ox, y, cz + dz + oz, roofMat);
+            } else if (edgeX && edgeZ) {
+              setB(cx + dx, y, cz + dz, ridgeMat);
+            } else if (h === 0) {
+              setB(cx + dx, y, cz + dz, trimMat);
+            } else {
+              setB(cx + dx, y, cz + dz, roofMat);
+            }
+          } else if (onDiag && Math.abs(dx) >= w - 1) {
+            setB(cx + dx, y, cz + dz, ridgeMat);
+          } else if (h === 0) {
+            setB(cx + dx, y, cz + dz, B.CRIMSON);
+          }
+        }
+      }
+    }
+  }
+  // 浮岛倒锥岩体
+  function buildFloatingRock(cx, topY, cz, radius, depth, rimBlock, coreBlock) {
+    const ri = Math.ceil(radius);
+    for (let dz = -ri; dz <= ri; dz++) {
+      for (let dx = -ri; dx <= ri; dx++) {
+        const d = Math.hypot(dx, dz);
+        const edgeNoise = perlinDetail.noise2((cx + dx) * 0.14, (cz + dz) * 0.14) * 3.2;
+        const effR = radius + edgeNoise;
+        if (d <= effR) {
+          const frac = 1 - d / effR;
+          const localDepth = Math.max(1, Math.round(depth * Math.pow(frac, 0.72) + hash2(cx + dx, cz + dz) * 2.5));
+          for (let y = topY - localDepth; y <= topY; y++) {
+            if (y === topY) setB(cx + dx, y, cz + dz, rimBlock);
+            else if (y >= topY - 2) setB(cx + dx, y, cz + dz, B.DIRT);
+            else if (hash3(cx + dx, y, cz + dz) > 0.94 && y < topY - 4) setB(cx + dx, y, cz + dz, B.LAPIS);
+            else setB(cx + dx, y, cz + dz, coreBlock);
+          }
+          // 垂落藤蔓 / 钟乳石
+          if (frac < 0.7 && hash2(cx + dx * 3, cz + dz * 5) > 0.87) {
+            const vLen = 3 + ((hash2(dx + 11, dz + 7) * 9) | 0);
+            for (let k = 1; k <= vLen; k++) {
+              setB(cx + dx, topY - localDepth - k, cz + dz, k > 5 ? B.GLOWSTONE : B.OAK_LEAVES);
+            }
+          }
+        }
+      }
+    }
+  }
+  // 精致小树（樱花或翠橡）
+  function placeTree(wx, wy, wz, leafBlock, trunkBlock, h) {
+    for (let y = 0; y < h; y++) setB(wx, wy + y, wz, trunkBlock);
+    const top = wy + h;
+    for (let dy = -2; dy <= 2; dy++) {
+      const r = dy === 2 ? 1.5 : (dy === 1 ? 2.6 : 3.2);
+      const ri = Math.ceil(r);
+      for (let dz = -ri; dz <= ri; dz++) {
+        for (let dx = -ri; dx <= ri; dx++) {
+          if (Math.hypot(dx, dz) <= r + (hash3(wx + dx, top + dy, wz + dz) - 0.5) * 0.8) {
+            if (dx === 0 && dz === 0 && dy < 0) continue;
+            setB(wx + dx, top + dy, wz + dz, leafBlock);
+          }
+        }
+      }
+    }
+  }
+
+  /* ---------------------------------------------------------------
+   * 奇观 1：中央湖心「永恒星辰圣殿（Citadel of the Astral Dawn）」
+   * --------------------------------------------------------------- */
+  {
+    const baseY = 27;
+    // 水下光环与石基
+    cyl(0, 0, 17, baseY, 18.5, B.STONE_BRICK, false);
+    // 湖底发光海晶星环
+    for (let a = 0; a < 96; a++) {
+      const ang = (a / 96) * Math.PI * 2;
+      const rx = Math.round(Math.cos(ang) * 28), rz = Math.round(Math.sin(ang) * 28);
+      setB(rx, 18, rz, a % 6 === 0 ? B.JADE : B.PRISMARINE);
+    }
+    // 三层八角汉白玉阶梯台基
+    octDisc(0, 0, baseY + 1, 17.5, B.MARBLE, B.GOLD_TRIM);
+    octDisc(0, 0, baseY + 2, 15.5, B.MARBLE, B.GOLD_TRIM);
+    octDisc(0, 0, baseY + 3, 13.5, B.MARBLE, B.GOLD);
+
+    // 圣殿地面星阵（深海青金 + 鎏金罗盘）
+    for (let dz = -11; dz <= 11; dz++) {
+      for (let dx = -11; dx <= 11; dx++) {
+        const d = Math.hypot(dx, dz);
+        if (d <= 11.2) {
+          if (Math.abs(dx) === 0 || Math.abs(dz) === 0 || Math.abs(dx) === Math.abs(dz)) setB(dx, baseY + 3, dz, B.GOLD);
+          else if (d < 4.5 || (d > 8.2 && d < 9.5)) setB(dx, baseY + 3, dz, B.LAPIS);
+          else if (d < 6.0) setB(dx, baseY + 3, dz, B.GLOWSTONE);
+          else setB(dx, baseY + 3, dz, B.MARBLE);
+        }
+      }
+    }
+
+    // 四面礼仪宽阶梯
+    const dirs = [[0, 1], [0, -1], [1, 0], [-1, 0]];
+    for (const [dx, dz] of dirs) {
+      for (let s = 0; s < 4; s++) {
+        const dist = 14 + s;
+        const y = baseY + 3 - s;
+        for (let w = -3; w <= 3; w++) {
+          const px = dx * dist + (dz !== 0 ? w : 0);
+          const pz = dz * dist + (dx !== 0 ? w : 0);
+          setB(px, y, pz, Math.abs(w) === 3 ? B.GOLD_TRIM : B.MARBLE);
+          for (let yy = baseY; yy < y; yy++) setB(px, yy, pz, B.STONE_BRICK);
+        }
+      }
+      // 阶梯两侧火盆神柱
+      for (const sgn of [-4, 4]) {
+        const px = dx * 17 + (dz !== 0 ? sgn : 0);
+        const pz = dz * 17 + (dx !== 0 ? sgn : 0);
+        for (let y = baseY + 1; y <= baseY + 4; y++) setB(px, y, pz, B.MARBLE_PILLAR);
+        setB(px, baseY + 5, pz, B.GOLD);
+        setB(px, baseY + 6, pz, B.LANTERN);
+      }
+    }
+
+    // 12 根高耸汉白玉柱廊
+    const colR = 11.4;
+    for (let i = 0; i < 12; i++) {
+      const ang = (i / 12) * Math.PI * 2 + Math.PI / 12;
+      const cx = Math.round(Math.cos(ang) * colR);
+      const cz = Math.round(Math.sin(ang) * colR);
+      setB(cx, baseY + 4, cz, B.GOLD);
+      for (let y = baseY + 5; y <= baseY + 16; y++) setB(cx, y, cz, B.MARBLE_PILLAR);
+      setB(cx, baseY + 17, cz, B.GOLD_TRIM);
+      box(cx - 1, baseY + 18, cz - 1, cx + 1, baseY + 18, cz + 1, B.MARBLE);
+    }
+
+    // 环形檐口与双层雕花回纹墙
+    cyl(0, 0, baseY + 18, baseY + 19, 12.6, B.MARBLE, true);
+    cyl(0, 0, baseY + 19, baseY + 19, 13.0, B.GOLD_TRIM, true);
+    cyl(0, 0, baseY + 20, baseY + 20, 12.2, B.GOLD, true);
+
+    // 内殿弧形彩绘琉璃窗环
+    for (let y = baseY + 4; y <= baseY + 17; y++) {
+      for (let a = 0; a < 64; a++) {
+        const ang = (a / 64) * Math.PI * 2;
+        const x = Math.round(Math.cos(ang) * 8.2);
+        const z = Math.round(Math.sin(ang) * 8.2);
+        // 四向留出高大宏伟拱门通道
+        const doorOpening = (Math.abs(x) <= 2 || Math.abs(z) <= 2) && y <= baseY + 12;
+        if (doorOpening) {
+          setB(x, y, z, B.AIR);
+        } else if (y === baseY + 13 || y === baseY + 17 || y === baseY + 4) {
+          setB(x, y, z, B.GOLD_TRIM);
+        } else if (a % 8 === 0) {
+          setB(x, y, z, B.MARBLE_PILLAR);
+        } else {
+          setB(x, y, z, (y % 4 === 0) ? B.PRISMARINE : B.GLASS);
+        }
+      }
+    }
+
+    // 宏伟双层穹顶（鎏金青瓦 + 碧玉天窗 + 金色经肋）
+    const domeBase = baseY + 20;
+    const domeR = 11.4;
+    for (let dy = 0; dy <= 12; dy++) {
+      const rr = Math.sqrt(Math.max(0, domeR * domeR - (dy * 0.92) * (dy * 0.92)));
+      const ri = Math.ceil(rr);
+      for (let dz = -ri; dz <= ri; dz++) {
+        for (let dx = -ri; dx <= ri; dx++) {
+          const d = Math.hypot(dx, dz);
+          if (d >= rr - 1.25 && d <= rr + 0.25) {
+            const ang = Math.atan2(dz, dx);
+            const rib = Math.abs(Math.sin(ang * 4)) < 0.14;
+            if (rib || dy === 0 || dy >= 11) setB(dx, domeBase + dy, dz, B.GOLD);
+            else if (dy >= 4 && dy <= 7 && Math.abs(Math.cos(ang * 4)) < 0.35) setB(dx, domeBase + dy, dz, B.GLASS);
+            else setB(dx, domeBase + dy, dz, B.ROOF_TILE);
+          }
+        }
+      }
+    }
+    // 顶部星辰尖塔（直插 Y=76！）
+    const spireBase = domeBase + 12;
+    cyl(0, 0, spireBase, spireBase + 1, 3.2, B.GOLD, false);
+    cyl(0, 0, spireBase + 2, spireBase + 4, 2.2, B.MARBLE, false);
+    cyl(0, 0, spireBase + 2, spireBase + 4, 1.0, B.LANTERN, false);
+    for (let y = spireBase + 5; y <= spireBase + 16; y++) {
+      const r = y < spireBase + 9 ? 1 : 0;
+      if (r === 1) box(-1, y, -1, 1, y, 1, B.GOLD);
+      else setB(0, y, 0, y % 2 === 0 ? B.GOLD : B.ICE_CRYSTAL);
+    }
+    setB(0, spireBase + 17, 0, B.GLOWSTONE);
+    // 四座副尖塔（角楼）
+    for (const [sx, sz] of [[9, 9], [-9, 9], [9, -9], [-9, -9]]) {
+      cyl(sx, sz, baseY + 19, baseY + 25, 2.0, B.MARBLE, false);
+      setB(sx, baseY + 23, sz, B.LANTERN);
+      for (let h = 0; h < 6; h++) {
+        cyl(sx, sz, baseY + 26 + h, baseY + 26 + h, Math.max(0.2, 2.4 - h * 0.42), h === 5 ? B.GOLD : B.ROOF_TILE, false);
+      }
+      setB(sx, baseY + 32, sz, B.GLOWSTONE);
+    }
+
+    // 中庭悬浮圣物：被金色双斜星轨环绕的璀璨冰晶圣核
+    const coreY = baseY + 11;
+    sphere(0, coreY, 0, 2.0, B.ICE_CRYSTAL, false);
+    setB(0, coreY, 0, B.GLOWSTONE);
+    for (let a = 0; a < 48; a++) {
+      const t = (a / 48) * Math.PI * 2;
+      setB(Math.round(Math.cos(t) * 4.4), Math.round(coreY + Math.sin(t) * 2.2), Math.round(Math.sin(t) * 3.8), B.GOLD);
+      setB(Math.round(Math.cos(t) * 3.8), Math.round(coreY - Math.sin(t) * 2.2), Math.round(Math.sin(t) * 4.4), a % 4 === 0 ? B.GLOWSTONE : B.LAPIS);
+    }
+  }
+
+  /* ---------------------------------------------------------------
+   * 奇观 2：四方白玉彩虹拱桥（直通南巨门、西宝塔、东洞窟、北仙山）
+   * --------------------------------------------------------------- */
+  function buildBridge(dirX, dirZ, rStart, rEnd, baseH, archH) {
+    const len = rEnd - rStart;
+    for (let i = 0; i <= len; i++) {
+      const t = i / len;
+      const arch = Math.sin(t * Math.PI) * archH;
+      const y = Math.round(baseH + arch);
+      const dist = rStart + i;
+      for (let w = -3; w <= 3; w++) {
+        const px = dirX * dist + (dirZ !== 0 ? w : 0);
+        const pz = dirZ * dist + (dirX !== 0 ? w : 0);
+        if (Math.abs(w) === 3) {
+          setB(px, y, pz, B.GOLD_TRIM);
+          setB(px, y + 1, pz, (i % 6 === 0) ? B.MARBLE_PILLAR : B.MARBLE);
+          if (i % 6 === 0) setB(px, y + 2, pz, B.LANTERN);
+        } else if (Math.abs(w) === 2) {
+          setB(px, y, pz, B.GOLD);
+        } else {
+          setB(px, y, pz, (i % 3 === 0) ? B.LAPIS : B.MARBLE);
+        }
+        // 桥拱下方支撑
+        setB(px, y - 1, pz, B.STONE_BRICK);
+        // 桥墩直插湖底
+        if (i % 10 === 0 && i > 0 && i < len && Math.abs(w) === 3) {
+          for (let py = 15; py < y; py++) setB(px, py, pz, B.MARBLE_PILLAR);
+        }
+        // 桥面净空
+        for (let cy = y + 1; cy <= y + 4; cy++) {
+          if (Math.abs(w) < 3) setB(px, cy, pz, B.AIR);
+        }
+      }
+    }
+  }
+  buildBridge(0, 1, 17, 46, 28, 3.0);   // 南桥 -> 众神星界巨门 & 出生点视野!
+  buildBridge(0, -1, 17, 48, 28, 3.2);  // 北桥 -> 北侧山脚
+  buildBridge(1, 0, 17, 36, 28, 2.5);   // 东桥 -> 翡翠水晶洞
+  buildBridge(-1, 0, 17, 36, 28, 2.5);  // 西桥 -> 月影宝塔
+
+  /* ---------------------------------------------------------------
+   * 奇观 3：南端「众神星界巨门 & 双尊持火泰坦石像」 (x:0, z:54)
+   * --------------------------------------------------------------- */
+  {
+    const gz = 54, gy = 29;
+    // 广场台基
+    box(-14, gy - 3, gz - 8, 14, gy, gz + 12, B.MARBLE);
+    for (let z = gz - 7; z <= gz + 11; z++) {
+      for (let x = -13; x <= 13; x++) {
+        if (Math.abs(x) <= 2 || Math.abs(z - gz) <= 1) setB(x, gy, z, B.LAPIS);
+        if (Math.abs(x) === 13 || z === gz + 11) setB(x, gy + 1, z, B.GOLD_TRIM);
+      }
+    }
+    // 两座宏伟门柱
+    for (const sgn of [-1, 1]) {
+      const px = sgn * 8;
+      box(px - 3, gy, gz - 3, px + 3, gy + 2, gz + 3, B.DEEPSLATE);
+      box(px - 2, gy + 3, gz - 2, px + 2, gy + 24, gz + 2, B.OBSIDIAN);
+      // 柱面发光青金海晶符文
+      for (let y = gy + 4; y <= gy + 22; y += 3) {
+        setB(px, y, gz - 2, B.JADE);
+        setB(px, y, gz + 2, B.JADE);
+        setB(px + sgn * 2, y, gz, B.GOLD);
+      }
+      box(px - 3, gy + 24, gz - 3, px + 3, gy + 26, gz + 3, B.GOLD);
+      setB(px, gy + 27, gz, B.GLOWSTONE);
+    }
+    // 巨门横梁与东方翘檐顶冠
+    box(-12, gy + 22, gz - 2, 12, gy + 25, gz + 2, B.OBSIDIAN);
+    box(-13, gy + 26, gz - 3, 13, gy + 26, gz + 3, B.GOLD);
+    box(-10, gy + 27, gz - 2, 10, gy + 28, gz + 2, B.ROOF_TILE);
+    box(-4, gy + 29, gz - 1, 4, gy + 31, gz + 1, B.GOLD);
+    setB(0, gy + 32, gz, B.ICE_CRYSTAL);
+    // 巨门内部碧玉星界幕帘（半透明玻璃+金色拱纹）
+    for (let y = gy + 1; y <= gy + 21; y++) {
+      for (let x = -5; x <= 5; x++) {
+        const dTop = Math.hypot(x, y - (gy + 16));
+        if (y > gy + 16 && dTop > 5.5) setB(x, y, gz, B.OBSIDIAN);
+        else if (Math.abs(x) === 5 && y <= gy + 16) setB(x, y, gz, B.GOLD);
+        else setB(x, y, gz, (x === 0 && y === gy + 11) ? B.ICE_CRYSTAL : B.GLASS);
+      }
+    }
+    // 两尊持火泰坦守卫石像
+    for (const sgn of [-1, 1]) {
+      const tx = sgn * 10, tz = gz + 10;
+      box(tx - 2, gy + 1, tz - 2, tx + 2, gy + 2, tz + 2, B.STONE_BRICK);
+      // 腿与躯干
+      box(tx - 1, gy + 3, tz - 1, tx + 1, gy + 6, tz + 1, B.MARBLE);
+      box(tx - 2, gy + 7, tz - 1, tx + 2, gy + 11, tz + 1, B.MARBLE);
+      box(tx - 2, gy + 10, tz - 1, tx + 2, gy + 10, tz + 1, B.GOLD); // 肩甲金带
+      // 头与冠
+      box(tx - 1, gy + 12, tz - 1, tx + 1, gy + 14, tz + 1, B.MARBLE);
+      setB(tx - 1, gy + 13, tz + 1, B.ICE_CRYSTAL); // 发光双眼
+      setB(tx + 1, gy + 13, tz + 1, B.ICE_CRYSTAL);
+      box(tx - 1, gy + 15, tz - 1, tx + 1, gy + 15, tz + 1, B.GOLD);
+      // 伸出手臂托起圣火
+      box(tx - sgn * 3, gy + 10, tz + 2, tx - sgn * 2, gy + 11, tz + 3, B.MARBLE);
+      setB(tx - sgn * 2, gy + 12, tz + 3, B.GOLD);
+      setB(tx - sgn * 2, gy + 13, tz + 3, B.GLOWSTONE);
+      setB(tx - sgn * 2, gy + 14, tz + 3, B.LANTERN);
+    }
+  }
+
+  /* ---------------------------------------------------------------
+   * 奇观 4：北霄浮空主岛「九重飞檐天宫阁」+ 36格贯天银瀑
+   * (cx:-36, topY:62, cz:-38)
+   * --------------------------------------------------------------- */
+  {
+    const px = -36, py = 62, pz = -38;
+    buildFloatingRock(px, py, pz, 17.5, 22, B.GRASS, B.STONE);
+    // 汉白玉平台
+    octDisc(px, pz, py + 1, 13, B.MARBLE, B.GOLD_TRIM);
+    octDisc(px, pz, py + 2, 10, B.MARBLE, B.GOLD);
+    // 宫殿主体三层飞檐重阁
+    const tiers = [
+      { y: py + 3, w: 7, h: 6, roofW: 10 },
+      { y: py + 10, w: 5, h: 5, roofW: 8 },
+      { y: py + 16, w: 3, h: 5, roofW: 6 },
+    ];
+    for (const t of tiers) {
+      // 四角朱红廊柱 + 白玉栏杆
+      for (let dz = -t.w; dz <= t.w; dz++) {
+        for (let dx = -t.w; dx <= t.w; dx++) {
+          const isCorner = Math.abs(dx) === t.w && Math.abs(dz) === t.w;
+          const isWall = Math.abs(dx) === t.w || Math.abs(dz) === t.w;
+          for (let hy = 0; hy < t.h; hy++) {
+            if (isCorner || (isWall && (dx === 0 || dz === 0) && hy >= 3)) {
+              setB(px + dx, t.y + hy, pz + dz, B.CRIMSON);
+            } else if (isWall) {
+              const door = (Math.abs(dx) <= 1 || Math.abs(dz) <= 1) && hy <= 3;
+              if (door) setB(px + dx, t.y + hy, pz + dz, B.AIR);
+              else if (hy === 0) setB(px + dx, t.y + hy, pz + dz, B.GOLD_TRIM);
+              else if (hy === t.h - 1) setB(px + dx, t.y + hy, pz + dz, B.CRIMSON);
+              else setB(px + dx, t.y + hy, pz + dz, (hy === 2) ? B.LANTERN : B.GLASS);
+            }
+          }
+        }
+      }
+      // 地板与天花
+      box(px - t.w, t.y - 1, pz - t.w, px + t.w, t.y - 1, pz + t.w, B.MARBLE);
+      // 飞檐黛青金瓦大屋顶
+      buildEaveRoof(px, pz, t.y + t.h, t.roofW, 3, B.ROOF_TILE, B.GOLD, B.GOLD_TRIM);
+    }
+    // 黄金莲花宝顶 (最高达 Y~94!)
+    const topY = py + 25;
+    for (let y = topY; y <= topY + 6; y++) {
+      setB(px, y, pz, y === topY + 6 ? B.GLOWSTONE : B.GOLD);
+    }
+    // 悬泉与直坠圣湖的 36 格贯天银瀑 + 玉槽溢口 + 底部祥云水花
+    box(px + 2, py, pz + 8, px + 5, py, pz + 16, B.WATER);
+    box(px + 1, py + 1, pz + 10, px + 1, py + 1, pz + 15, B.MARBLE);
+    box(px + 6, py + 1, pz + 10, px + 6, py + 1, pz + 15, B.MARBLE);
+    for (let x = px + 3; x <= px + 4; x++) {
+      for (let y = SEA_LEVEL; y <= py; y++) {
+        setB(x, y, pz + 16, B.WATER);
+        if (y > SEA_LEVEL + 2 && (y % 7 === 0)) setB(x, y, pz + 17, B.WATER);
+      }
+    }
+    // 瀑布砸入圣湖处激起蓬松白浪水花
+    for (let dz = 14; dz <= 19; dz++) {
+      for (let dx = 1; dx <= 6; dx++) {
+        if (Math.hypot(dx - 3.5, dz - 16.5) <= 2.6) {
+          setB(px + dx, SEA_LEVEL + 1, pz + dz, B.CLOUD);
+        }
+      }
+    }
+    // 浮岛旁点缀灵樱树与宫灯
+    placeTree(px - 11, py + 1, pz + 4, B.SAKURA, B.OAK_LOG, 6);
+    placeTree(px + 10, py + 1, pz - 6, B.SAKURA, B.OAK_LOG, 5);
+    setB(px - 6, py + 2, pz + 11, B.LANTERN);
+    setB(px + 6, py + 2, pz + 11, B.LANTERN);
+  }
+
+  /* ---------------------------------------------------------------
+   * 奇观 5：东霄浮岛「世界之树圣岛（Yggdrasil Spire Isle）」
+   * (cx:44, topY:56, cz:-24)
+   * --------------------------------------------------------------- */
+  {
+    const tx = 44, ty = 56, tz = -24;
+    buildFloatingRock(tx, ty, tz, 14.5, 19, B.GRASS, B.STONE);
+    // 环绕树根的翡翠灵池
+    for (let dz = -9; dz <= 9; dz++) {
+      for (let dx = -9; dx <= 9; dx++) {
+        const d = Math.hypot(dx, dz);
+        if (d > 5.0 && d < 8.5) setB(tx + dx, ty, tz + dz, B.WATER);
+        if (d >= 8.5 && d <= 9.6 && hash2(dx, dz) > 0.6) setB(tx + dx, ty + 1, tz + dz, B.JADE);
+      }
+    }
+    // 盘根错节的巨型扭曲树干 (高 22 格)
+    for (let h = -8; h <= 22; h++) {
+      const twistX = Math.sin(h * 0.24) * 1.8;
+      const twistZ = Math.cos(h * 0.2) * 1.4;
+      const r = h < 0 ? Math.max(1.2, 3.2 + h * 0.25) : Math.max(1.4, 3.8 - h * 0.11);
+      const ri = Math.ceil(r);
+      for (let dz = -ri; dz <= ri; dz++) {
+        for (let dx = -ri; dx <= ri; dx++) {
+          if (Math.hypot(dx, dz) <= r) {
+            setB(Math.round(tx + twistX + dx), ty + h, Math.round(tz + twistZ + dz), B.OAK_LOG);
+          }
+        }
+      }
+    }
+    // 四条雄浑主根扎穿浮岛垂入云霄
+    for (let i = 0; i < 4; i++) {
+      const ang = i * (Math.PI / 2) + 0.4;
+      line3D(tx, ty + 3, tz, tx + Math.cos(ang) * 11, ty - 2, tz + Math.sin(ang) * 11, B.OAK_LOG, 1);
+      line3D(tx + Math.cos(ang) * 11, ty - 2, tz + Math.sin(ang) * 11, tx + Math.cos(ang) * 13, ty - 14, tz + Math.sin(ang) * 13, B.OAK_LOG, 0);
+    }
+    // 双色巨型树冠（翡翠灵叶 + 绯樱灵叶 + 悬垂黄金藤灯）
+    const crownY = ty + 20;
+    const branches = [
+      [0, 4, 0, 8.2, B.SAKURA],
+      [6, 0, 4, 6.2, B.OAK_LEAVES],
+      [-7, 1, 3, 6.4, B.SAKURA],
+      [2, -1, -7, 6.5, B.OAK_LEAVES],
+      [-5, 2, -6, 6.0, B.SAKURA],
+    ];
+    for (const [bx, by, bz, br, blk] of branches) {
+      line3D(tx, ty + 14, tz, tx + bx, crownY + by, tz + bz, B.OAK_LOG, 1);
+      const ri = Math.ceil(br);
+      for (let dy = -Math.ceil(br * 0.6); dy <= Math.ceil(br * 0.72); dy++) {
+        for (let dz = -ri; dz <= ri; dz++) {
+          for (let dx = -ri; dx <= ri; dx++) {
+            const ell = Math.hypot(dx / br, dy / (br * 0.68), dz / br);
+            if (ell <= 1.0 + (hash3(tx + bx + dx, crownY + by + dy, tz + bz + dz) - 0.5) * 0.28) {
+              setB(tx + bx + dx, crownY + by + dy, tz + bz + dz, blk);
+            }
+          }
+        }
+      }
+      // 悬垂星辉灯藤
+      for (let k = 0; k < 5; k++) {
+        const ang = hash2(bx + k, bz - k) * Math.PI * 2;
+        const rr = br * 0.65;
+        const lx = Math.round(tx + bx + Math.cos(ang) * rr);
+        const lz = Math.round(tz + bz + Math.sin(ang) * rr);
+        const vlen = 5 + ((hash2(lx, lz) * 7) | 0);
+        for (let v = 1; v <= vlen; v++) {
+          setB(lx, crownY + by - 2 - v, lz, v === vlen ? B.GLOWSTONE : B.OAK_LEAVES);
+        }
+      }
+    }
+  }
+
+  /* ---------------------------------------------------------------
+   * 奇观 6：西天浮岛「浑天仪星象台（Astral Observatory）」
+   * (cx:-48, topY:54, cz:28)
+   * --------------------------------------------------------------- */
+  {
+    const ox = -48, oy = 54, oz = 28;
+    buildFloatingRock(ox, oy, oz, 12.5, 16, B.MARBLE, B.DEEPSLATE);
+    octDisc(ox, oz, oy + 1, 11, B.LAPIS, B.GOLD);
+    octDisc(ox, oz, oy + 2, 7.5, B.MARBLE, B.GOLD_TRIM);
+    // 8 根星柱围环
+    for (let i = 0; i < 8; i++) {
+      const ang = (i / 8) * Math.PI * 2;
+      const px = Math.round(ox + Math.cos(ang) * 9.5);
+      const pz = Math.round(oz + Math.sin(ang) * 9.5);
+      for (let y = oy + 2; y <= oy + 9; y++) setB(px, y, pz, B.MARBLE_PILLAR);
+      setB(px, oy + 10, pz, B.ICE_CRYSTAL);
+    }
+    // 巨型立体黄金浑天仪三环 + 冰晶核心
+    const cy = oy + 13;
+    sphere(ox, cy, oz, 2.2, B.ICE_CRYSTAL, false);
+    for (let a = 0; a < 64; a++) {
+      const t = (a / 64) * Math.PI * 2;
+      // 倾斜赤道环
+      setB(Math.round(ox + Math.cos(t) * 7.5), Math.round(cy + Math.sin(t) * 3.8), Math.round(oz + Math.sin(t) * 6.5), B.GOLD);
+      // 垂直子午环
+      setB(Math.round(ox + Math.cos(t) * 7.5), Math.round(cy + Math.sin(t) * 7.5), oz, a % 4 === 0 ? B.LAPIS : B.GOLD);
+      // 反斜黄道环
+      setB(Math.round(ox + Math.sin(t) * 6.2), Math.round(cy + Math.cos(t) * 6.2), Math.round(oz + Math.sin(t) * 4.2), a % 5 === 0 ? B.ICE_CRYSTAL : B.GOLD);
+    }
+  }
+
+  /* ---------------------------------------------------------------
+   * 奇观 7：南离浮岛「炎龙黑曜石祭坛（Pyre Sanctum）」
+   * (cx:38, topY:52, cz:40)
+   * --------------------------------------------------------------- */
+  {
+    const fx = 38, fy = 52, fz = 40;
+    buildFloatingRock(fx, fy, fz, 12.0, 17, B.DEEPSLATE, B.OBSIDIAN);
+    octDisc(fx, fz, fy + 1, 9.5, B.OBSIDIAN, B.GOLD);
+    // 中央熔岩圣池
+    cyl(fx, fz, fy + 1, fy + 1, 4.4, B.LAVA, false);
+    // 四座黑曜石龙角方尖碑
+    for (const [dx, dz] of [[7, 7], [-7, 7], [7, -7], [-7, -7]]) {
+      const bx = fx + dx, bz = fz + dz;
+      box(bx - 1, fy + 2, bz - 1, bx + 1, fy + 6, bz + 1, B.OBSIDIAN);
+      for (let h = 7; h <= 13; h++) {
+        setB(bx, fy + h, bz, h % 3 === 0 ? B.GOLD : B.OBSIDIAN);
+      }
+      setB(bx, fy + 14, bz, B.LAVA);
+      setB(bx, fy + 15, bz, B.GLOWSTONE);
+    }
+    // 浮空祭坛圣火核
+    sphere(fx, fy + 8, fz, 1.8, B.LAVA, false);
+    setB(fx, fy + 8, fz, B.GLOWSTONE);
+    // 两条垂落岩浆瀑布
+    for (let y = SEA_LEVEL + 1; y <= fy; y++) {
+      setB(fx - 9, y, fz + 2, y === SEA_LEVEL + 1 ? B.OBSIDIAN : B.LAVA);
+    }
+  }
+
+  /* ---------------------------------------------------------------
+   * 浮空踏石与黄金光链（让玩家步行也能穿梭探索浮岛！）
+   * --------------------------------------------------------------- */
+  function buildSteppingChain(x0, y0, z0, x1, y1, z1, count, sag = 3.5) {
+    for (let i = 1; i < count; i++) {
+      const t = i / count;
+      const sx = Math.round(x0 + (x1 - x0) * t);
+      const sz = Math.round(z0 + (z1 - z0) * t);
+      const sy = Math.round(y0 + (y1 - y0) * t - Math.sin(t * Math.PI) * sag);
+      box(sx - 1, sy, sz - 1, sx + 1, sy, sz + 1, (i % 2 === 0) ? B.MARBLE : B.CLOUD);
+      if (i % 3 === 0) setB(sx, sy - 1, sz, B.GLOWSTONE);
+    }
+    line3D(x0, y0, z0, x1, y1, z1, B.GOLD, 0);
+  }
+  buildSteppingChain(-20, 62, -32, 30, 56, -24, 11, 4.0); // 天宫 <-> 世界之树
+  buildSteppingChain(-36, 62, -20, -45, 54, 16, 10, 3.5); // 天宫 <-> 星象台
+  buildSteppingChain(42, 56, -10, 38, 52, 28, 10, 3.0);   // 世界之树 <-> 炎龙祭坛
+  // 从圣殿顶层向上的神阶浮石（直达天宫浮岛！）
+  buildSteppingChain(-10, 48, -10, -28, 62, -28, 9, -2.0);
+
+  /* ---------------------------------------------------------------
+   * 奇观 8：西岸「月影五层宝塔与绯樱灵林」 (cx:-42, baseY:30, cz:-2)
+   * --------------------------------------------------------------- */
+  {
+    const px = -42, py = 30, pz = -2;
+    box(px - 8, py - 3, pz - 8, px + 8, py, pz + 8, B.STONE_BRICK);
+    octDisc(px, pz, py + 1, 8.2, B.MARBLE, B.GOLD_TRIM);
+    let cy = py + 2;
+    const widths = [5, 4, 4, 3, 2];
+    for (let lv = 0; lv < widths.length; lv++) {
+      const w = widths[lv];
+      const h = 4;
+      for (let dz = -w; dz <= w; dz++) {
+        for (let dx = -w; dx <= w; dx++) {
+          const wall = Math.abs(dx) === w || Math.abs(dz) === w;
+          if (wall) {
+            for (let y = 0; y < h; y++) {
+              const corner = Math.abs(dx) === w && Math.abs(dz) === w;
+              if (corner) setB(px + dx, cy + y, pz + dz, B.CRIMSON);
+              else if (lv === 0 && (Math.abs(dx) <= 1 || Math.abs(dz) <= 1) && y <= 2) setB(px + dx, cy + y, pz + dz, B.AIR);
+              else setB(px + dx, cy + y, pz + dz, y === 1 ? B.LANTERN : B.MARBLE);
+            }
+          }
+        }
+      }
+      box(px - w, cy - 1, pz - w, px + w, cy - 1, pz + w, B.OAK_PLANKS);
+      buildEaveRoof(px, pz, cy + h, w + 2, 1, B.ROOF_TILE, B.GOLD, B.GOLD_TRIM);
+      cy += h + 2;
+    }
+    for (let y = 0; y <= 5; y++) setB(px, cy + y, pz, y === 5 ? B.GLOWSTONE : B.GOLD);
+    // 樱花灵林
+    placeTree(px - 11, 30, pz + 10, B.SAKURA, B.OAK_LOG, 6);
+    placeTree(px - 9, 30, pz - 12, B.SAKURA, B.OAK_LOG, 7);
+    placeTree(px + 9, 30, pz - 11, B.SAKURA, B.OAK_LOG, 5);
+    placeTree(px + 8, 30, pz + 12, B.SAKURA, B.OAK_LOG, 6);
+  }
+
+  /* ---------------------------------------------------------------
+   * 奇观 9：东岸「翡翠水晶洞窟与古代残破神柱」 (cx:44, z:12)
+   * --------------------------------------------------------------- */
+  {
+    const cx = 44, cz = 12, cy = 31;
+    // 挖出壮观的拱形洞窟
+    for (let dz = -11; dz <= 11; dz++) {
+      for (let dx = -12; dx <= 12; dx++) {
+        for (let dy = -4; dy <= 10; dy++) {
+          const ell = Math.hypot(dx / 11.5, dy / 8.8, dz / 10.5);
+          if (ell <= 1.0) {
+            setB(cx + dx, cy + dy, cz + dz, dy <= -2 ? B.WATER : B.AIR);
+          } else if (ell <= 1.15 && dy <= -2) {
+            setB(cx + dx, cy + dy, cz + dz, B.PRISMARINE);
+          }
+        }
+      }
+    }
+    // 打通面向东桥尽头的宽敞迎宾拱廊与石阶平台 (x:29..36)
+    for (let x = 29; x <= 37; x++) {
+      for (let dz = -3; dz <= 3; dz++) {
+        setB(x, 29, cz + dz, Math.abs(dz) === 3 ? B.PRISMARINE : B.MARBLE);
+        for (let y = 30; y <= 36; y++) {
+          const arch = y - 33;
+          if (arch <= 0 || Math.hypot(dz, arch) <= 3.3) setB(x, y, cz + dz, B.AIR);
+        }
+      }
+    }
+    // 洞内石阶观景台
+    box(33, 29, cz - 2, 36, 29, cz + 2, B.MARBLE);
+    box(33, 30, cz - 2, 36, 30, cz + 2, B.AIR);
+    // 巨大斜向翡翠晶簇与星核
+    const crystals = [
+      [cx + 3, 29, cz - 4, cx + 6, 38, cz - 6, B.JADE],
+      [cx + 5, 29, cz + 4, cx + 2, 37, cz + 7, B.JADE],
+      [cx + 8, 29, cz + 0, cx + 4, 39, cz + 1, B.ICE_CRYSTAL],
+      [cx - 2, 29, cz - 6, cx + 1, 35, cz - 4, B.JADE],
+      [cx - 1, 29, cz + 5, cx + 3, 35, cz + 4, B.PRISMARINE],
+    ];
+    for (const [x0, y0, z0, x1, y1, z1, blk] of crystals) {
+      line3D(x0, y0, z0, x1, y1, z1, blk, 0);
+      setB(x0, y0 + 1, z0, blk);
+      setB(x0 + 1, y0, z0, blk);
+      setB(x0, y0, z0 + 1, blk);
+    }
+    // 洞口古代残破神庙柱廊
+    const colHeights = [9, 7, 10, 5];
+    for (let i = 0; i < 4; i++) {
+      const rz = cz - 6 + i * 4;
+      for (let y = 27; y <= 27 + colHeights[i]; y++) {
+        setB(cx - 12, y, rz, y === 27 ? B.MOSSY_BRICK : B.MARBLE_PILLAR);
+      }
+      if (i === 0 || i === 2) setB(cx - 12, 28 + colHeights[i], rz, B.GLOWSTONE);
+    }
+  }
+
+  /* ---------------------------------------------------------------
+   * 奇观 10：地下「深渊星阵地宫」（圣湖之下，碧玉琉璃穹顶仰望湖波！）
+   * --------------------------------------------------------------- */
+  {
+    const uy = 14;
+    // 挖空穹顶大厅
+    for (let dz = -10; dz <= 10; dz++) {
+      for (let dx = -10; dx <= 10; dx++) {
+        const d = Math.hypot(dx, dz);
+        if (d <= 9.6) {
+          for (let y = uy; y <= uy + 6; y++) {
+            setB(dx, y, dz, B.AIR);
+          }
+          setB(dx, uy - 1, dz, (Math.abs(dx) === 0 || Math.abs(dz) === 0) ? B.GOLD : (d < 4 ? B.LAPIS : B.DEEPSLATE));
+          if (d >= 8.2) {
+            for (let y = uy; y <= uy + 5; y++) {
+              setB(dx, y, dz, (y % 2 === 0 && (Math.abs(dx) % 3 === 0)) ? B.JADE : B.PRISMARINE);
+            }
+          }
+        }
+      }
+    }
+    // 透水碧玉琉璃大厅天花板
+    for (let dz = -7; dz <= 7; dz++) {
+      for (let dx = -7; dx <= 7; dx++) {
+        if (Math.hypot(dx, dz) <= 6.8) setB(dx, uy + 6, dz, B.GLASS);
+      }
+    }
+    // 地宫中央发光星晶柱
+    for (let y = uy; y <= uy + 5; y++) setB(0, y, 0, y === uy + 2 ? B.ICE_CRYSTAL : B.GOLD);
+    // 连接圣殿地面到底宫的宽敞螺旋井梯 (位于圣殿东内侧 x:5, z:5)
+    for (let y = uy; y <= 30; y++) {
+      box(4, y, 4, 7, y, 7, B.AIR);
+      const step = y % 4;
+      const sx = step === 0 || step === 3 ? 4 : 7;
+      const sz = step === 0 || step === 1 ? 4 : 7;
+      setB(sx, y, sz, B.MARBLE);
+      setB(5, y, 5, y % 3 === 0 ? B.LANTERN : B.MARBLE_PILLAR);
+    }
+  }
+
+  /* ---------------------------------------------------------------
+   * 奇观 11：立体神话祥云石与远方小浮岛、山巅方尖碑
+   * --------------------------------------------------------------- */
+  {
+    const clouds = [
+      [-64, 82, -52, 9], [16, 86, -60, 11], [62, 79, 8, 8],
+      [-62, 84, 56, 9], [28, 90, 62, 7], [-12, 92, 16, 8], [46, 88, -54, 8],
+    ];
+    for (const [cx, cy, cz, cr] of clouds) {
+      for (let i = 0; i < 4; i++) {
+        const ox = Math.round((hash2(cx + i, cz) - 0.5) * cr * 1.4);
+        const oz = Math.round((hash2(cz + i, cx) - 0.5) * cr * 1.2);
+        const rr = cr * (0.45 + hash2(i, cx + cz) * 0.35);
+        for (let dy = -1; dy <= 2; dy++) {
+          for (let dz = -Math.ceil(rr); dz <= Math.ceil(rr); dz++) {
+            for (let dx = -Math.ceil(rr); dx <= Math.ceil(rr); dx++) {
+              if (Math.hypot(dx / rr, dy / 1.8, dz / rr) <= 1.0) {
+                setB(cx + ox + dx, cy + dy, cz + oz + dz, B.CLOUD);
+              }
+            }
+          }
+        }
+      }
+    }
+    // 环形山巅四座上古黄金方尖碑
+    const obelisks = [[-56, -58], [58, -56], [-64, 48], [62, 46]];
+    for (const [ox, oz] of obelisks) {
+      const oy = getNaturalHeight(ox, oz);
+      box(ox - 2, oy - 3, oz - 2, ox + 2, oy + 1, oz + 2, B.DEEPSLATE);
+      box(ox - 1, oy + 2, oz - 1, ox + 1, oy + 11, oz + 1, B.OBSIDIAN);
+      for (let y = oy + 12; y <= oy + 16; y++) setB(ox, y, oz, y === oy + 16 ? B.GLOWSTONE : B.GOLD);
+    }
+    // 湖岸散落星辉宫灯与樱花灵树
+    for (let i = 0; i < 16; i++) {
+      const ang = (i / 16) * Math.PI * 2 + 0.19;
+      const lr = 58 + (hash2(i, 77) * 14);
+      const lx = Math.round(Math.cos(ang) * lr);
+      const lz = Math.round(Math.sin(ang) * lr);
+      if (Math.abs(lx) < 16 && lz > 40) continue; // 避开巨门广场
+      const ly = getNaturalHeight(lx, lz);
+      if (ly > SEA_LEVEL + 1) {
+        if (i % 2 === 0) placeTree(lx, ly + 1, lz, i % 4 === 0 ? B.SAKURA : B.OAK_LEAVES, B.OAK_LOG, 5 + (i % 3));
+        else {
+          setB(lx, ly + 1, lz, B.MARBLE_PILLAR);
+          setB(lx, ly + 2, lz, B.LANTERN);
+        }
+      }
+    }
+  }
+
+  // 压紧为紧凑 Uint32Array 供无限区块生成秒级叠加
+  for (const [key, d] of chunkDraft.entries()) {
+    let count = 0;
+    for (let i = 0; i < CHUNK_VOL; i++) if (d.mask[i]) count++;
+    const packed = new Uint32Array(count);
+    let ptr = 0;
+    for (let i = 0; i < CHUNK_VOL; i++) {
+      if (d.mask[i]) packed[ptr++] = (d.blocks[i] << 16) | i;
+    }
+    structureChunks.set(key, packed);
+  }
+}
+
+/* =====================================================================
+ * SECTION 5: 区块系统、彩色体素光照 BFS、面剔除 + 平滑 AO 网格构建
+ * ===================================================================== */
+class Chunk {
+  constructor(cx, cz) {
+    this.cx = cx;
+    this.cz = cz;
+    this.key = chunkKey(cx, cz);
+    this.blocks = new Uint8Array(CHUNK_VOL);
+    this.sky = new Uint8Array(CHUNK_VOL);      // 0..15 天光
+    this.rgb = new Uint16Array(CHUNK_VOL);     // (r<<8)|(g<<4)|b, each 0..15
+    this.lightDirty = true;
+    this.meshDirty = true;
+    this.opaqueBuf = null;
+    this.opaqueCount = 0;
+    this.transBuf = null;
+    this.transCount = 0;
+    this.generate();
+  }
+  generate() {
+    const ox = this.cx * CHUNK_X;
+    const oz = this.cz * CHUNK_Z;
+    const bl = this.blocks;
+
+    for (let lz = 0; lz < CHUNK_Z; lz++) {
+      const wz = oz + lz;
+      for (let lx = 0; lx < CHUNK_X; lx++) {
+        const wx = ox + lx;
+        const h = getNaturalHeight(wx, wz);
+        const r = Math.hypot(wx, wz);
+        const biomeVal = perlinBiome.fbm2(wx * 0.006, wz * 0.006, 2);
+        const isSnow = h >= 46 || (biomeVal > 0.36 && h >= 36 && r > 72);
+        const isDesert = biomeVal < -0.34 && r > 78 && h < 38;
+
+        for (let y = 0; y < CHUNK_Y; y++) {
+          let id = B.AIR;
+          if (y === 0) {
+            id = B.BEDROCK;
+          } else if (y <= h) {
+            if (y === h) {
+              if (h < SEA_LEVEL) id = B.SAND;
+              else if (h === SEA_LEVEL) id = (r < 70 || isDesert) ? B.SAND : B.GRASS;
+              else if (isSnow) id = B.SNOW;
+              else if (isDesert) id = B.SAND;
+              else id = B.GRASS;
+            } else if (y >= h - 3) {
+              id = (isDesert || h <= SEA_LEVEL) ? B.SAND : (isSnow && y === h - 1 ? B.SNOW : B.DIRT);
+            } else {
+              id = y < 10 ? B.DEEPSLATE : B.STONE;
+            }
+            // 3D Perlin 洞穴雕琢（避开圣湖底部与核心奇观建筑）
+            if (y > 4 && y < h - 4 && r > 26 && h > SEA_LEVEL + 1) {
+              const cave = perlin.noise3(wx * 0.055, y * 0.075, wz * 0.055);
+              if (cave > 0.43) id = B.AIR;
+            }
+          } else if (y <= SEA_LEVEL) {
+            id = B.WATER;
+          }
+          bl[(y << 8) | (lz << 4) | lx] = id;
+        }
+
+        // 自然森林（圣湖区外按哈希点缀橡树与绯樱灵树）
+        if (r > 70 && h > SEA_LEVEL + 1 && !isDesert && h < 45 && lx >= 2 && lx <= 13 && lz >= 2 && lz <= 13) {
+          const thr = biomeVal > 0.1 ? 0.985 : 0.992;
+          if (hash2(wx, wz) > thr) {
+            const trunkH = 4 + ((hash2(wx + 9, wz - 3) * 3) | 0);
+            const leaf = hash2(wx - 17, wz + 5) > 0.65 ? B.SAKURA : B.OAK_LEAVES;
+            for (let k = 1; k <= trunkH; k++) {
+              if (h + k < CHUNK_Y - 2) bl[((h + k) << 8) | (lz << 4) | lx] = B.OAK_LOG;
+            }
+            const cy = h + trunkH;
+            for (let dy = -1; dy <= 2; dy++) {
+              const rr = dy === 2 ? 1 : 2;
+              for (let dz = -rr; dz <= rr; dz++) {
+                for (let dx = -rr; dx <= rr; dx++) {
+                  if (Math.abs(dx) === rr && Math.abs(dz) === rr && dy >= 1) continue;
+                  const nx = lx + dx, nz = lz + dz, ny = cy + dy;
+                  if (nx >= 0 && nx < 16 && nz >= 0 && nz < 16 && ny < CHUNK_Y) {
+                    const ii = (ny << 8) | (nz << 4) | nx;
+                    if (bl[ii] === B.AIR) bl[ii] = leaf;
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+
+    // 叠加预烘焙的神话奇观蓝图！
+    const overlay = structureChunks.get(this.key);
+    if (overlay) {
+      for (let i = 0; i < overlay.length; i++) {
+        const entry = overlay[i];
+        bl[entry & 0xFFFF] = entry >>> 16;
+      }
+    }
+  }
+}
+
+const chunks = new Map();
+function getChunk(cx, cz) { return chunks.get(chunkKey(cx, cz)); }
+function getBlockWorld(wx, wy, wz) {
+  if (wy < 0) return B.BEDROCK;
+  if (wy >= CHUNK_Y) return B.AIR;
+  const cx = Math.floor(wx / CHUNK_X);
+  const cz = Math.floor(wz / CHUNK_Z);
+  const c = getChunk(cx, cz);
+  if (!c) return B.AIR;
+  const lx = wx - cx * CHUNK_X;
+  const lz = wz - cz * CHUNK_Z;
+  return c.blocks[(wy << 8) | (lz << 4) | lx];
+}
+function getSkyWorld(wx, wy, wz) {
+  if (wy >= CHUNK_Y) return 15;
+  if (wy < 0) return 0;
+  const cx = Math.floor(wx / CHUNK_X);
+  const cz = Math.floor(wz / CHUNK_Z);
+  const c = getChunk(cx, cz);
+  if (!c) return 15;
+  return c.sky[(wy << 8) | ((wz - cz * CHUNK_Z) << 4) | (wx - cx * CHUNK_X)];
+}
+function getRGBWorld(wx, wy, wz) {
+  if (wy < 0 || wy >= CHUNK_Y) return 0;
+  const cx = Math.floor(wx / CHUNK_X);
+  const cz = Math.floor(wz / CHUNK_Z);
+  const c = getChunk(cx, cz);
+  if (!c) return 0;
+  return c.rgb[(wy << 8) | ((wz - cz * CHUNK_Z) << 4) | (wx - cx * CHUNK_X)];
+}
+function setBlockWorld(wx, wy, wz, id) {
+  if (wy <= 0 || wy >= CHUNK_Y - 1) return false;
+  const cx = Math.floor(wx / CHUNK_X);
+  const cz = Math.floor(wz / CHUNK_Z);
+  const c = getChunk(cx, cz);
+  if (!c) return false;
+  const lx = wx - cx * CHUNK_X;
+  const lz = wz - cz * CHUNK_Z;
+  const idx = (wy << 8) | (lz << 4) | lx;
+  if (c.blocks[idx] === id) return false;
+  c.blocks[idx] = id;
+  c.lightDirty = true;
+  c.meshDirty = true;
+  // 若靠近区块边缘，标记邻块重新计算光照与网格
+  if (lx <= 1) { const n = getChunk(cx - 1, cz); if (n) { n.lightDirty = true; n.meshDirty = true; } }
+  if (lx >= 14) { const n = getChunk(cx + 1, cz); if (n) { n.lightDirty = true; n.meshDirty = true; } }
+  if (lz <= 1) { const n = getChunk(cx, cz - 1); if (n) { n.lightDirty = true; n.meshDirty = true; } }
+  if (lz >= 14) { const n = getChunk(cx, cz + 1); if (n) { n.lightDirty = true; n.meshDirty = true; } }
+  return true;
+}
+
+// 区块内天光 + 彩色方块光 BFS 传播（性能极致优化，支持邻居边缘引入）
+const lightQueue = new Int32Array(CHUNK_VOL * 2);
+function computeChunkLighting(c) {
+  const bl = c.blocks;
+  const sky = c.sky;
+  const rgb = c.rgb;
+  sky.fill(0);
+  rgb.fill(0);
+
+  let qHead = 0, qTail = 0;
+  // 1. 垂直天光直射
+  for (let lz = 0; lz < 16; lz++) {
+    for (let lx = 0; lx < 16; lx++) {
+      let s = 15;
+      for (let y = CHUNK_Y - 1; y >= 0; y--) {
+        const idx = (y << 8) | (lz << 4) | lx;
+        const def = BLOCK_DEF[bl[idx]];
+        if (def.opaque) break;
+        if (def.translucent) s = Math.max(0, s - 1);
+        else if (def.cutout) s = Math.max(0, s - 1);
+        sky[idx] = s;
+        if (s > 1 && qTail < lightQueue.length - 1) {
+          // 仅把有可能向横向漏光的边界节点加入队列
+          lightQueue[qTail++] = idx;
+        }
+      }
+    }
+  }
+  // 1b. 引入相邻已生成区块边缘天光（实现无缝跨区块照明）
+  const nbOffsets = [
+    [-1, 0, 15, 0], [1, 0, 0, 0],
+    [0, -1, 0, 15], [0, 1, 0, 0],
+  ];
+  for (const [dcx, dcz, nEdge, sx0] of nbOffsets) {
+    const nc = getChunk(c.cx + dcx, c.cz + dcz);
+    if (!nc) continue;
+    for (let y = 0; y < CHUNK_Y; y++) {
+      for (let i = 0; i < 16; i++) {
+        const lx = dcx !== 0 ? (dcx < 0 ? 0 : 15) : i;
+        const lz = dcz !== 0 ? (dcz < 0 ? 0 : 15) : i;
+        const nx = dcx !== 0 ? nEdge : i;
+        const nz = dcz !== 0 ? sx0 : i;
+        const ni = (y << 8) | (nz << 4) | nx;
+        const li = (y << 8) | (lz << 4) | lx;
+        if (BLOCK_DEF[bl[li]].opaque) continue;
+        const ns = nc.sky[ni];
+        if (ns > sky[li] + 1) {
+          sky[li] = ns - 1;
+          if (qTail < lightQueue.length - 1) lightQueue[qTail++] = li;
+        }
+      }
+    }
+  }
+  // 天光有限横向扩散（让洞窟口、拱门下、屋檐下光影极其柔和自然！）
+  let steps = 0;
+  while (qHead < qTail && steps < 18000) {
+    steps++;
+    const idx = lightQueue[qHead++];
+    const cur = sky[idx];
+    if (cur <= 1) continue;
+    const x = idx & 15;
+    const z = (idx >> 4) & 15;
+    const y = idx >> 8;
+    const nextVal = cur - 1;
+    // 6 neighbors
+    const tryN = (nx, ny, nz) => {
+      if (nx < 0 || nx > 15 || nz < 0 || nz > 15 || ny < 0 || ny >= CHUNK_Y) return;
+      const ni = (ny << 8) | (nz << 4) | nx;
+      if (BLOCK_DEF[bl[ni]].opaque) return;
+      if (sky[ni] + 1 < cur) {
+        sky[ni] = nextVal;
+        if (qTail < lightQueue.length - 1) lightQueue[qTail++] = ni;
+      }
+    };
+    tryN(x + 1, y, z); tryN(x - 1, y, z);
+    tryN(x, y, z + 1); tryN(x, y, z - 1);
+    tryN(x, y - 1, z); tryN(x, y + 1, z);
+  }
+
+  // 2. 彩色方块光源 (RGB 4-bit each) + 跨区块边缘引入
+  qHead = 0; qTail = 0;
+  for (let i = 0; i < CHUNK_VOL; i++) {
+    const lt = BLOCK_DEF[bl[i]].light;
+    if (lt) {
+      rgb[i] = (lt[0] << 8) | (lt[1] << 4) | lt[2];
+      lightQueue[qTail++] = i;
+    }
+  }
+  for (const [dcx, dcz, nEdge, sx0] of nbOffsets) {
+    const nc = getChunk(c.cx + dcx, c.cz + dcz);
+    if (!nc) continue;
+    for (let y = 0; y < CHUNK_Y; y++) {
+      for (let i = 0; i < 16; i++) {
+        const lx = dcx !== 0 ? (dcx < 0 ? 0 : 15) : i;
+        const lz = dcz !== 0 ? (dcz < 0 ? 0 : 15) : i;
+        const nx = dcx !== 0 ? nEdge : i;
+        const nz = dcz !== 0 ? sx0 : i;
+        const li = (y << 8) | (lz << 4) | lx;
+        if (BLOCK_DEF[bl[li]].opaque) continue;
+        const nv = nc.rgb[(y << 8) | (nz << 4) | nx];
+        if (!nv) continue;
+        const nr = Math.max(0, ((nv >> 8) & 15) - 1);
+        const ng = Math.max(0, ((nv >> 4) & 15) - 1);
+        const nb = Math.max(0, (nv & 15) - 1);
+        const ov = rgb[li];
+        const or = (ov >> 8) & 15, og = (ov >> 4) & 15, ob = ov & 15;
+        const mr = Math.max(nr, or), mg = Math.max(ng, og), mb = Math.max(nb, ob);
+        if (mr > or || mg > og || mb > ob) {
+          rgb[li] = (mr << 8) | (mg << 4) | mb;
+          if (qTail < lightQueue.length - 1) lightQueue[qTail++] = li;
+        }
+      }
+    }
+  }
+  steps = 0;
+  while (qHead < qTail && steps < 14000) {
+    steps++;
+    const idx = lightQueue[qHead++];
+    const v = rgb[idx];
+    const r = (v >> 8) & 15;
+    const g = (v >> 4) & 15;
+    const b = v & 15;
+    if (r <= 1 && g <= 1 && b <= 1) continue;
+    const x = idx & 15;
+    const z = (idx >> 4) & 15;
+    const y = idx >> 8;
+    const nr = r > 0 ? r - 1 : 0;
+    const ng = g > 0 ? g - 1 : 0;
+    const nb = b > 0 ? b - 1 : 0;
+    const tryRGB = (nx, ny, nz) => {
+      if (nx < 0 || nx > 15 || nz < 0 || nz > 15 || ny < 0 || ny >= CHUNK_Y) return;
+      const ni = (ny << 8) | (nz << 4) | nx;
+      if (BLOCK_DEF[bl[ni]].opaque) return;
+      const ov = rgb[ni];
+      const or = (ov >> 8) & 15, og = (ov >> 4) & 15, ob = ov & 15;
+      const mr = nr > or ? nr : or;
+      const mg = ng > og ? ng : og;
+      const mb = nb > ob ? nb : ob;
+      if (mr > or || mg > og || mb > ob) {
+        rgb[ni] = (mr << 8) | (mg << 4) | mb;
+        if (qTail < lightQueue.length - 1) lightQueue[qTail++] = ni;
+      }
+    };
+    tryRGB(x + 1, y, z); tryRGB(x - 1, y, z);
+    tryRGB(x, y, z + 1); tryRGB(x, y, z - 1);
+    tryRGB(x, y + 1, z); tryRGB(x, y - 1, z);
+  }
+  c.lightDirty = false;
+}
+
+// 6 面定义：法线、4个顶点偏移（CCW 外向）、uv 角点、方向光乘子、切向轴用于 AO 采样
+const FACES = [
+  { // +Y 顶面
+    dir: [0, 1, 0], shade: 1.0, uvSide: "top",
+    verts: [[0,1,1], [1,1,1], [1,1,0], [0,1,0]],
+    u: [0,1,1,0], v: [1,1,0,0],
+  },
+  { // -Y 底面
+    dir: [0, -1, 0], shade: 0.56, uvSide: "bot",
+    verts: [[0,0,0], [1,0,0], [1,0,1], [0,0,1]],
+    u: [0,1,1,0], v: [0,0,1,1],
+  },
+  { // +Z 南面
+    dir: [0, 0, 1], shade: 0.87, uvSide: "side",
+    verts: [[0,0,1], [1,0,1], [1,1,1], [0,1,1]],
+    u: [0,1,1,0], v: [1,1,0,0],
+  },
+  { // -Z 北面
+    dir: [0, 0, -1], shade: 0.84, uvSide: "side",
+    verts: [[1,0,0], [0,0,0], [0,1,0], [1,1,0]],
+    u: [0,1,1,0], v: [1,1,0,0],
+  },
+  { // +X 东面
+    dir: [1, 0, 0], shade: 0.76, uvSide: "side",
+    verts: [[1,0,1], [1,0,0], [1,1,0], [1,1,1]],
+    u: [0,1,1,0], v: [1,1,0,0],
+  },
+  { // -X 西面
+    dir: [-1, 0, 0], shade: 0.73, uvSide: "side",
+    verts: [[0,0,0], [0,0,1], [0,1,1], [0,1,0]],
+    u: [0,1,1,0], v: [1,1,0,0],
+  },
+];
+const AO_CURVE = [1.0, 0.78, 0.60, 0.44];
+const FLOATS_PER_VERT = 11; // pos(3), uv(2), faceAO(1), sky(1), rgb(3), mat(1)
+
+function isSolidAO(wx, wy, wz) {
+  const b = getBlockWorld(wx, wy, wz);
+  return BLOCK_DEF[b].opaque;
+}
+
+function buildChunkMesh(c, gl, tileUVs) {
+  if (c.lightDirty) computeChunkLighting(c);
+  const ox = c.cx * CHUNK_X;
+  const oz = c.cz * CHUNK_Z;
+  const bl = c.blocks;
+  const opaque = [];
+  const trans = [];
+
+  // 快速计算本块最高非空层，跳过上方大片纯空气层
+  let maxY = 0;
+  for (let i = CHUNK_VOL - 1; i >= 0; i--) {
+    if (bl[i] !== B.AIR) { maxY = i >> 8; break; }
+  }
+  for (let y = 0; y <= maxY; y++) {
+    const yBase = y << 8;
+    for (let lz = 0; lz < 16; lz++) {
+      const zBase = yBase | (lz << 4);
+      const wz = oz + lz;
+      for (let lx = 0; lx < 16; lx++) {
+        const id = bl[zBase | lx];
+        if (id === B.AIR) continue;
+        const def = BLOCK_DEF[id];
+        const wx = ox + lx;
+        const dst = def.translucent ? trans : opaque;
+        const isWater = id === B.WATER;
+        const waterTopLower = isWater && getBlockWorld(wx, y + 1, wz) !== B.WATER ? 0.14 : 0.0;
+
+        for (let fi = 0; fi < 6; fi++) {
+          const f = FACES[fi];
+          const nx = wx + f.dir[0];
+          const ny = y + f.dir[1];
+          const nz = wz + f.dir[2];
+          if (ny < 0) continue;
+          const nbId = getBlockWorld(nx, ny, nz);
+          const nbDef = BLOCK_DEF[nbId];
+
+          // 面剔除规则（同类半透明与同类树叶内部面剔除，大幅提升帧率且保留蓬松外廓）
+          if (nbDef.opaque) continue;
+          if (def.translucent && nbId === id) continue;
+          if (def.cutout && nbId === id) continue;
+
+          // 光照值来自法线方向邻居（发光块自身保持满光）
+          let skyVal = 15, br = 0, bg = 0, bb = 0;
+          if (def.light) {
+            skyVal = 15; br = def.light[0]; bg = def.light[1]; bb = def.light[2];
+          } else {
+            skyVal = ny >= CHUNK_Y ? 15 : getSkyWorld(nx, ny, nz);
+            const pk = getRGBWorld(nx, ny, nz);
+            br = (pk >> 8) & 15; bg = (pk >> 4) & 15; bb = pk & 15;
+          }
+          // 若当前块是水顶面下方也采不到邻居光照时兜底
+          if (isWater && skyVal < 4) skyVal = 6;
+          const skyN = skyVal / 15.0;
+          const rN = br / 15.0, gN = bg / 15.0, bN = bb / 15.0;
+
+          const uvArr = tileUVs[def[f.uvSide]];
+          const u0 = uvArr[0], v0 = uvArr[1], u1 = uvArr[2], v1 = uvArr[3];
+
+          // 计算 4 个顶点平滑 AO 并决定三角形对角线翻转
+          const aos = [0, 0, 0, 0];
+          const skipAO = def.translucent || def.mat === MAT_EMISSIVE || def.cutout;
+          if (!skipAO) {
+            for (let vi = 0; vi < 4; vi++) {
+              const vt = f.verts[vi];
+              // 沿两个切向轴偏移到相邻体素
+              let s1 = 0, s2 = 0, cn = 0;
+              if (f.dir[1] !== 0) {
+                const dx = vt[0] ? 1 : -1;
+                const dz = vt[2] ? 1 : -1;
+                s1 = isSolidAO(nx + dx, ny, nz) ? 1 : 0;
+                s2 = isSolidAO(nx, ny, nz + dz) ? 1 : 0;
+                cn = isSolidAO(nx + dx, ny, nz + dz) ? 1 : 0;
+              } else if (f.dir[2] !== 0) {
+                const dx = vt[0] ? 1 : -1;
+                const dy = vt[1] ? 1 : -1;
+                s1 = isSolidAO(nx + dx, ny, nz) ? 1 : 0;
+                s2 = isSolidAO(nx, ny + dy, nz) ? 1 : 0;
+                cn = isSolidAO(nx + dx, ny + dy, nz) ? 1 : 0;
+              } else {
+                const dy = vt[1] ? 1 : -1;
+                const dz = vt[2] ? 1 : -1;
+                s1 = isSolidAO(nx, ny + dy, nz) ? 1 : 0;
+                s2 = isSolidAO(nx, ny, nz + dz) ? 1 : 0;
+                cn = isSolidAO(nx, ny + dy, nz + dz) ? 1 : 0;
+              }
+              aos[vi] = (s1 && s2) ? 3 : (s1 + s2 + cn);
+            }
+          }
+
+          const pushV = (vi) => {
+            const vt = f.verts[vi];
+            const vy = vt[1] === 1 && waterTopLower > 0 ? 1.0 - waterTopLower : vt[1];
+            const aoMul = skipAO ? 1.0 : AO_CURVE[aos[vi]];
+            const fl = (def.mat === MAT_EMISSIVE ? 1.0 : f.shade) * aoMul;
+            dst.push(
+              wx + vt[0], y + vy, wz + vt[2],
+              f.u[vi] ? u1 : u0, f.v[vi] ? v1 : v0,
+              fl, skyN, rN, gN, bN, def.mat
+            );
+          };
+
+          // AO 对角线翻转消除插值折痕
+          if (aos[0] + aos[2] > aos[1] + aos[3]) {
+            pushV(1); pushV(2); pushV(3);
+            pushV(1); pushV(3); pushV(0);
+          } else {
+            pushV(0); pushV(1); pushV(2);
+            pushV(0); pushV(2); pushV(3);
+          }
+        }
+      }
+    }
+  }
+
+  if (opaque.length > 0) {
+    if (!c.opaqueBuf) c.opaqueBuf = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, c.opaqueBuf);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(opaque), gl.STATIC_DRAW);
+    c.opaqueCount = opaque.length / FLOATS_PER_VERT;
+  } else {
+    c.opaqueCount = 0;
+  }
+  if (trans.length > 0) {
+    if (!c.transBuf) c.transBuf = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, c.transBuf);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(trans), gl.STATIC_DRAW);
+    c.transCount = trans.length / FLOATS_PER_VERT;
+  } else {
+    c.transCount = 0;
+  }
+  c.meshDirty = false;
+}
+
+/* =====================================================================
+ * SECTION 6: WebGL 渲染器、昼夜大气着色器、粒子与手持方块
+ * ===================================================================== */
+const canvas = document.getElementById("gl");
+const gl = canvas.getContext("webgl", { antialias: true, alpha: false, depth: true }) ||
+           canvas.getContext("experimental-webgl");
+if (!gl) {
+  document.body.innerHTML = "<div style='padding:40px;color:#fff'>您的浏览器不支持 WebGL，请使用新版 Chrome/Edge/Firefox 打开。</div>";
+  throw new Error("WebGL unavailable");
+}
+
+function compileShader(type, src) {
+  const s = gl.createShader(type);
+  gl.shaderSource(s, src);
+  gl.compileShader(s);
+  if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) {
+    throw new Error("Shader compile error: " + gl.getShaderInfoLog(s));
+  }
+  return s;
+}
+function createProgram(vsSrc, fsSrc) {
+  const p = gl.createProgram();
+  gl.attachShader(p, compileShader(gl.VERTEX_SHADER, vsSrc));
+  gl.attachShader(p, compileShader(gl.FRAGMENT_SHADER, fsSrc));
+  gl.linkProgram(p);
+  if (!gl.getProgramParameter(p, gl.LINK_STATUS)) {
+    throw new Error("Program link error: " + gl.getProgramInfoLog(p));
+  }
+  return p;
+}
+
+// 1. 地形 & 半透明体素着色器
+const terrainVS = `
+  attribute vec3 aPos;
+  attribute vec2 aUV;
+  attribute float aFaceAO;
+  attribute float aSky;
+  attribute vec3 aBlockLight;
+  attribute float aMat;
+
+  uniform mat4 uVP;
+  uniform vec3 uCamPos;
+  uniform float uTime;
+
+  varying vec2 vUV;
+  varying float vFaceAO;
+  varying float vSky;
+  varying vec3 vBlockLight;
+  varying float vMat;
+  varying float vDist;
+  varying vec3 vWorldPos;
+
+  void main() {
+    vec3 pos = aPos;
+    if (aMat > 0.5 && aMat < 1.5) {
+      // 动态水波微动（仅对非整格高度或水顶面产生轻柔涌动）
+      float wave = sin(pos.x * 0.9 + uTime * 2.1) * 0.055 + cos(pos.z * 0.8 + uTime * 1.7) * 0.045;
+      pos.y += wave;
+    } else if (aMat > 3.5) {
+      // 灵叶与绯樱随微风轻轻摇曳
+      float sway = sin(pos.x * 0.7 + pos.y * 0.5 + uTime * 1.6) * 0.032;
+      pos.x += sway;
+      pos.z += cos(pos.z * 0.65 + uTime * 1.3) * 0.025;
+    }
+    vec4 wp = vec4(pos, 1.0);
+    vWorldPos = pos;
+    vUV = aUV;
+    vFaceAO = aFaceAO;
+    vSky = aSky;
+    vBlockLight = aBlockLight;
+    vMat = aMat;
+    vDist = length(pos - uCamPos);
+    gl_Position = uVP * wp;
+  }
+`;
+
+const terrainFS = `
+  precision mediump float;
+  uniform sampler2D uAtlas;
+  uniform vec3 uSkyTint;
+  uniform vec3 uAmbient;
+  uniform vec3 uFogColor;
+  uniform vec3 uSunDir;
+  uniform vec3 uCamPos;
+  uniform float uFogStart;
+  uniform float uFogEnd;
+  uniform float uTime;
+  uniform float uUnderwater;
+
+  varying vec2 vUV;
+  varying float vFaceAO;
+  varying float vSky;
+  varying vec3 vBlockLight;
+  varying float vMat;
+  varying float vDist;
+  varying vec3 vWorldPos;
+
+  void main() {
+    vec4 tex = texture2D(uAtlas, vUV);
+    if (vMat < 0.5 || vMat > 2.5) {
+      if (tex.a < 0.45) discard;
+    }
+
+    vec3 col = tex.rgb;
+    float alpha = tex.a;
+
+    // 光照合成：天光 + 环境底光 + 彩色方块光源
+    vec3 skyContrib = uSkyTint * pow(max(vSky, 0.02), 1.25);
+    vec3 blockContrib = vBlockLight * 1.22;
+    vec3 light = uAmbient + skyContrib + blockContrib * (1.0 - 0.32 * min(length(skyContrib), 1.0));
+
+    if (vMat > 2.5 && vMat < 3.5) {
+      // 自发光圣物 / 宫灯 / 翡翠 / 熔岩
+      col = col * max(light * 0.45, vec3(0.92)) + col * 0.32;
+    } else if (vMat > 3.5) {
+      // 树叶柔和透光次表面暖感
+      col *= (light * (0.78 + 0.22 * vFaceAO) + uSkyTint * 0.14);
+    } else {
+      col *= (light * vFaceAO);
+    }
+
+    if (vMat > 0.5 && vMat < 1.5) {
+      // 镜面圣湖水体：波光高光 + 菲涅尔反射天空色
+      vec3 V = normalize(uCamPos - vWorldPos);
+      float ripple = sin(vWorldPos.x * 2.2 + uTime * 2.8) * cos(vWorldPos.z * 2.1 - uTime * 2.4);
+      vec3 N = normalize(vec3(ripple * 0.12, 1.0, ripple * 0.1));
+      vec3 H = normalize(V + normalize(uSunDir));
+      float spec = pow(max(dot(N, H), 0.0), 48.0) * max(uSunDir.y * 1.5, 0.15);
+      float fres = pow(1.0 - max(dot(V, N), 0.0), 3.0);
+      col = mix(col, uFogColor * 1.08, fres * 0.46) + vec3(1.0, 0.94, 0.78) * spec * 0.85;
+      alpha = mix(0.68, 0.88, fres);
+    } else if (vMat > 1.5 && vMat < 2.5) {
+      // 碧玉琉璃窗
+      vec3 V = normalize(uCamPos - vWorldPos);
+      float sheen = pow(1.0 - abs(V.y), 2.0) * 0.18;
+      col += uSkyTint * sheen + vBlockLight * 0.3;
+    }
+
+    // 指数/平滑大气距离雾（水下切换幽蓝翡翠雾）
+    vec3 fogCol = uFogColor;
+    float fogF = smoothstep(uFogStart, uFogEnd, vDist);
+    if (uUnderwater > 0.5) {
+      fogCol = vec3(0.05, 0.28, 0.38);
+      fogF = clamp(1.0 - exp(-vDist * 0.055), 0.0, 0.92);
+    }
+    col = mix(col, fogCol, fogF);
+
+    gl_FragColor = vec4(col, alpha);
+  }
+`;
+
+// 2. 天空穹顶（昼夜渐变 + 太阳光晕 + 月亮 + 闪烁星海）
+const skyVS = `
+  attribute vec2 aPos;
+  varying vec2 vNdc;
+  void main() {
+    vNdc = aPos;
+    gl_Position = vec4(aPos, 0.9999, 1.0);
+  }
+`;
+const skyFS = `
+  precision mediump float;
+  uniform mat4 uInvVP;
+  uniform vec3 uCamPos;
+  uniform vec3 uSunDir;
+  uniform vec3 uZenith;
+  uniform vec3 uHorizon;
+  uniform float uStarAlpha;
+  uniform float uTime;
+
+  varying vec2 vNdc;
+
+  float hash(vec3 p) {
+    p = fract(p * 0.3183099 + vec3(0.1, 0.2, 0.3));
+    p *= 17.0;
+    return fract(p.x * p.y * p.z * (p.x + p.y + p.z));
+  }
+
+  void main() {
+    vec4 wp = uInvVP * vec4(vNdc, 1.0, 1.0);
+    vec3 dir = normalize(wp.xyz / wp.w - uCamPos);
+    float h = clamp(dir.y, 0.0, 1.0);
+    vec3 col = mix(uHorizon, uZenith, pow(h, 0.55));
+
+    // 太阳与柔和霞光
+    float sunDot = max(dot(dir, normalize(uSunDir)), 0.0);
+    float glow = pow(sunDot, 10.0) * 0.42 + pow(sunDot, 128.0) * 0.65;
+    float disc = smoothstep(0.9972, 0.9986, dot(dir, normalize(uSunDir)));
+    float sunVis = smoothstep(-0.18, 0.12, uSunDir.y);
+    col += vec3(1.0, 0.86, 0.62) * glow * sunVis;
+    col = mix(col, vec3(1.0, 0.97, 0.86), disc * sunVis);
+
+    // 月亮
+    vec3 moonDir = -normalize(uSunDir);
+    float moonVis = smoothstep(-0.1, 0.2, moonDir.y);
+    float moonDot = dot(dir, moonDir);
+    float moonDisc = smoothstep(0.9978, 0.9987, moonDot);
+    float moonGlow = pow(max(moonDot, 0.0), 22.0) * 0.25;
+    col += vec3(0.68, 0.8, 1.0) * moonGlow * moonVis;
+    col = mix(col, vec3(0.94, 0.97, 1.0), moonDisc * moonVis);
+
+    // 璀璨星空（夜晚/黎明渐显）
+    if (uStarAlpha > 0.01 && dir.y > -0.02) {
+      vec3 sc = floor(dir * 190.0);
+      float st = hash(sc);
+      if (st > 0.9945) {
+        float tw = 0.65 + 0.35 * sin(uTime * 2.5 + st * 900.0);
+        col += vec3(0.85, 0.92, 1.0) * tw * uStarAlpha * smoothstep(0.0, 0.22, dir.y);
+      }
+    }
+
+    gl_FragColor = vec4(col, 1.0);
+  }
+`;
+
+// 3. 简单线框（方块选框）与 3D 粒子着色器
+const lineVS = `
+  attribute vec3 aPos;
+  uniform mat4 uVP;
+  void main() { gl_Position = uVP * vec4(aPos, 1.0); }
+`;
+const lineFS = `
+  precision mediump float;
+  uniform vec4 uColor;
+  void main() { gl_FragColor = uColor; }
+`;
+
+const particleVS = `
+  attribute vec3 aPos;
+  attribute vec3 aColor;
+  attribute float aSize;
+  uniform mat4 uVP;
+  varying vec3 vColor;
+  void main() {
+    vColor = aColor;
+    vec4 clip = uVP * vec4(aPos, 1.0);
+    gl_Position = clip;
+    gl_PointSize = clamp(aSize / max(clip.w, 0.2), 2.0, 18.0);
+  }
+`;
+const particleFS = `
+  precision mediump float;
+  varying vec3 vColor;
+  uniform float uAlpha;
+  void main() { gl_FragColor = vec4(vColor, uAlpha); }
+`;
+
+const progTerrain = createProgram(terrainVS, terrainFS);
+const progSky = createProgram(skyVS, skyFS);
+const progLine = createProgram(lineVS, lineFS);
+const progPart = createProgram(particleVS, particleFS);
+
+// 纹理上传
+const atlasData = buildTextureAtlas();
+const atlasTex = gl.createTexture();
+gl.bindTexture(gl.TEXTURE_2D, atlasTex);
+gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, atlasData.canvas);
+gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+
+// 静态全屏四边形（天空穹顶）
+const skyQuadBuf = gl.createBuffer();
+gl.bindBuffer(gl.ARRAY_BUFFER, skyQuadBuf);
+gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1,-1, 1,-1, -1,1, -1,1, 1,-1, 1,1]), gl.STATIC_DRAW);
+
+// 方块高亮线框缓冲
+const wireBuf = gl.createBuffer();
+function buildWireCube(x, y, z) {
+  const e = 0.008;
+  const x0 = x - e, y0 = y - e, z0 = z - e;
+  const x1 = x + 1 + e, y1 = y + 1 + e, z1 = z + 1 + e;
+  return new Float32Array([
+    x0,y0,z0, x1,y0,z0,  x1,y0,z0, x1,y0,z1,  x1,y0,z1, x0,y0,z1,  x0,y0,z1, x0,y0,z0,
+    x0,y1,z0, x1,y1,z0,  x1,y1,z0, x1,y1,z1,  x1,y1,z1, x0,y1,z1,  x0,y1,z1, x0,y1,z0,
+    x0,y0,z0, x0,y1,z0,  x1,y0,z0, x1,y1,z0,  x1,y0,z1, x1,y1,z1,  x0,y0,z1, x0,y1,z1,
+  ]);
+}
+
+// 矩阵工具（Column-major Float32Array）
+function mat4Identity(out) {
+  out.fill(0); out[0] = out[5] = out[10] = out[15] = 1; return out;
+}
+function mat4Perspective(out, fovY, aspect, near, far) {
+  const f = 1 / Math.tan(fovY * 0.5);
+  out.fill(0);
+  out[0] = f / aspect;
+  out[5] = f;
+  out[10] = (far + near) / (near - far);
+  out[11] = -1;
+  out[14] = (2 * far * near) / (near - far);
+  return out;
+}
+function mat4LookAt(out, ex, ey, ez, cx, cy, cz, ux, uy, uz) {
+  let zx = ex - cx, zy = ey - cy, zz = ez - cz;
+  let len = Math.hypot(zx, zy, zz) || 1;
+  zx /= len; zy /= len; zz /= len;
+  let xx = uy * zz - uz * zy, xy = uz * zx - ux * zz, xz = ux * zy - uy * zx;
+  len = Math.hypot(xx, xy, xz) || 1;
+  xx /= len; xy /= len; xz /= len;
+  const yx = zy * xz - zz * xy, yy = zz * xx - zx * xz, yz = zx * xy - zy * xx;
+  out[0] = xx; out[1] = yx; out[2] = zx; out[3] = 0;
+  out[4] = xy; out[5] = yy; out[6] = zy; out[7] = 0;
+  out[8] = xz; out[9] = yz; out[10] = zz; out[11] = 0;
+  out[12] = -(xx * ex + xy * ey + xz * ez);
+  out[13] = -(yx * ex + yy * ey + yz * ez);
+  out[14] = -(zx * ex + zy * ey + zz * ez);
+  out[15] = 1;
+  return out;
+}
+function mat4Mul(out, a, b) {
+  for (let c = 0; c < 4; c++) {
+    for (let r = 0; r < 4; r++) {
+      out[c * 4 + r] =
+        a[0 * 4 + r] * b[c * 4 + 0] +
+        a[1 * 4 + r] * b[c * 4 + 1] +
+        a[2 * 4 + r] * b[c * 4 + 2] +
+        a[3 * 4 + r] * b[c * 4 + 3];
+    }
+  }
+  return out;
+}
+function mat4Invert(out, m) {
+  const inv = new Float32Array(16);
+  inv[0] = m[5]*m[10]*m[15] - m[5]*m[11]*m[14] - m[9]*m[6]*m[15] + m[9]*m[7]*m[14] + m[13]*m[6]*m[11] - m[13]*m[7]*m[10];
+  inv[4] = -m[4]*m[10]*m[15] + m[4]*m[11]*m[14] + m[8]*m[6]*m[15] - m[8]*m[7]*m[14] - m[12]*m[6]*m[11] + m[12]*m[7]*m[10];
+  inv[8] = m[4]*m[9]*m[15] - m[4]*m[11]*m[13] - m[8]*m[5]*m[15] + m[8]*m[7]*m[13] + m[12]*m[5]*m[11] - m[12]*m[7]*m[9];
+  inv[12] = -m[4]*m[9]*m[14] + m[4]*m[10]*m[13] + m[8]*m[5]*m[14] - m[8]*m[6]*m[13] - m[12]*m[5]*m[10] + m[12]*m[6]*m[9];
+  inv[1] = -m[1]*m[10]*m[15] + m[1]*m[11]*m[14] + m[9]*m[2]*m[15] - m[9]*m[3]*m[14] - m[13]*m[2]*m[11] + m[13]*m[3]*m[10];
+  inv[5] = m[0]*m[10]*m[15] - m[0]*m[11]*m[14] - m[8]*m[2]*m[15] + m[8]*m[3]*m[14] + m[12]*m[2]*m[11] - m[12]*m[3]*m[10];
+  inv[9] = -m[0]*m[9]*m[15] + m[0]*m[11]*m[13] + m[8]*m[1]*m[15] - m[8]*m[3]*m[13] - m[12]*m[1]*m[11] + m[12]*m[3]*m[9];
+  inv[13] = m[0]*m[9]*m[14] - m[0]*m[10]*m[13] - m[8]*m[1]*m[14] + m[8]*m[2]*m[13] - m[12]*m[1]*m[10] + m[12]*m[2]*m[9];
+  inv[2] = m[1]*m[6]*m[15] - m[1]*m[7]*m[14] - m[5]*m[2]*m[15] + m[5]*m[3]*m[14] + m[13]*m[2]*m[7] - m[13]*m[3]*m[6];
+  inv[6] = -m[0]*m[6]*m[15] + m[0]*m[7]*m[14] + m[4]*m[2]*m[15] - m[4]*m[3]*m[14] - m[12]*m[2]*m[7] + m[12]*m[3]*m[6];
+  inv[10] = m[0]*m[5]*m[15] - m[0]*m[7]*m[13] - m[4]*m[1]*m[15] + m[4]*m[3]*m[13] + m[12]*m[1]*m[7] - m[12]*m[3]*m[5];
+  inv[14] = -m[0]*m[5]*m[14] + m[0]*m[6]*m[13] + m[4]*m[1]*m[14] - m[4]*m[2]*m[13] - m[12]*m[1]*m[6] + m[12]*m[2]*m[5];
+  inv[3] = -m[1]*m[6]*m[11] + m[1]*m[7]*m[10] + m[5]*m[2]*m[11] - m[5]*m[3]*m[10] - m[9]*m[2]*m[7] + m[9]*m[3]*m[6];
+  inv[7] = m[0]*m[6]*m[11] - m[0]*m[7]*m[10] - m[4]*m[2]*m[11] + m[4]*m[3]*m[10] + m[8]*m[2]*m[7] - m[8]*m[3]*m[6];
+  inv[11] = -m[0]*m[5]*m[11] + m[0]*m[7]*m[9] + m[4]*m[1]*m[11] - m[4]*m[3]*m[9] - m[8]*m[1]*m[7] + m[8]*m[3]*m[5];
+  inv[15] = m[0]*m[5]*m[10] - m[0]*m[6]*m[9] - m[4]*m[1]*m[10] + m[4]*m[2]*m[9] + m[8]*m[1]*m[6] - m[8]*m[2]*m[5];
+  let det = m[0]*inv[0] + m[1]*inv[4] + m[2]*inv[8] + m[3]*inv[12];
+  if (Math.abs(det) < 1e-8) return mat4Identity(out);
+  det = 1.0 / det;
+  for (let i = 0; i < 16; i++) out[i] = inv[i] * det;
+  return out;
+}
+
+// 昼夜大气调色板计算
+function lerp3(a, b, t) {
+  return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+}
+function getAtmosphere(dayFrac) {
+  // dayFrac: 0 = 日出(6:00), 0.25 = 正午(12:00), 0.5 = 日落(18:00), 0.75 = 午夜(0:00)
+  const sunAng = dayFrac * Math.PI * 2;
+  const sunDir = [Math.cos(sunAng) * 0.85, Math.sin(sunAng), Math.sin(sunAng * 0.5 + 0.6) * 0.42];
+  const sLen = Math.hypot(sunDir[0], sunDir[1], sunDir[2]) || 1;
+  sunDir[0] /= sLen; sunDir[1] /= sLen; sunDir[2] /= sLen;
+  const sy = sunDir[1];
+
+  const dayZen = [0.22, 0.52, 0.88], dayHor = [0.70, 0.84, 0.96];
+  const duskZen = [0.24, 0.22, 0.48], duskHor = [0.95, 0.56, 0.34];
+  const nightZen = [0.03, 0.05, 0.14], nightHor = [0.08, 0.13, 0.26];
+
+  let zenith, horizon, skyTint, ambient, starAlpha;
+  if (sy > 0.22) {
+    const t = clamp((sy - 0.22) / 0.35, 0, 1);
+    zenith = lerp3(duskZen, dayZen, t);
+    horizon = lerp3(duskHor, dayHor, t);
+    skyTint = lerp3([0.96, 0.72, 0.52], [1.0, 0.98, 0.92], t);
+    ambient = lerp3([0.22, 0.20, 0.24], [0.28, 0.31, 0.36], t);
+    starAlpha = 0.0;
+  } else if (sy > -0.18) {
+    const t = (sy + 0.18) / 0.40;
+    zenith = lerp3(nightZen, duskZen, t);
+    horizon = lerp3(nightHor, duskHor, t);
+    skyTint = lerp3([0.16, 0.22, 0.38], [0.96, 0.70, 0.48], t);
+    ambient = lerp3([0.10, 0.12, 0.20], [0.20, 0.18, 0.22], t);
+    starAlpha = (1 - t) * 0.92;
+  } else {
+    zenith = nightZen; horizon = nightHor;
+    skyTint = [0.16, 0.24, 0.44];
+    ambient = [0.10, 0.13, 0.22];
+    starAlpha = 0.95;
+  }
+  return { sunDir, zenith, horizon, skyTint, ambient, starAlpha };
+}
+
+/* =====================================================================
+ * SECTION 7: 玩家物理、DDA 射线、粒子、音效、HUD、主循环
+ * ===================================================================== */
+const player = {
+  x: 0.5, y: 31.2, z: 39.5,
+  vx: 0, vy: 0, vz: 0,
+  yaw: 0.0, pitch: 0.11,
+  onGround: false, flying: false,
+  eyeHeight: 1.62, radius: 0.32, height: 1.78,
+  swingTimer: 0, walkBob: 0,
+};
+
+const state = {
+  started: false,
+  pointerLocked: false,
+  dragging: false,
+  lastMX: 0, lastMY: 0,
+  keys: new Set(),
+  hotbar: DEFAULT_HOTBAR.slice(),
+  slot: 4, // 默认选中汉白玉大理石，建筑/破坏立即可用！
+  renderDist: 6,
+  dayFrac: 0.18, // 清晨暖金朝阳光影绝美！
+  autoCycle: true,
+  flipY: false,
+  audioOn: true,
+  hudHidden: false,
+  hit: null,
+  activeLandmark: "",
+  landmarkTimer: 0,
+  selLabelTimer: 0,
+};
+
+// Web Audio 合成音效
+let audioCtx = null;
+function playSnd(cat, isPlace = false) {
+  if (!state.audioOn) return;
+  try {
+    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    if (audioCtx.state === "suspended") audioCtx.resume();
+    const t = audioCtx.currentTime;
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    let f0 = 180, f1 = 90, type = "triangle", dur = 0.09, vol = 0.14;
+    if (cat === "dirt") { f0 = isPlace ? 150 : 120; f1 = 60; type = "sine"; dur = 0.08; }
+    else if (cat === "wood") { f0 = isPlace ? 260 : 210; f1 = 110; type = "square"; dur = 0.07; vol = 0.08; }
+    else if (cat === "glass") { f0 = isPlace ? 780 : 1080; f1 = 420; type = "sine"; dur = 0.12; vol = 0.09; }
+    else if (cat === "metal") { f0 = isPlace ? 520 : 660; f1 = 360; type = "triangle"; dur = 0.14; vol = 0.11; }
+    else if (cat === "leaf") { f0 = 320; f1 = 180; type = "sawtooth"; dur = 0.06; vol = 0.04; }
+    else if (cat === "water") { f0 = 400; f1 = 220; type = "sine"; dur = 0.11; vol = 0.08; }
+    else { f0 = isPlace ? 220 : 175; f1 = 80; type = "triangle"; dur = 0.085; }
+    osc.type = type;
+    osc.frequency.setValueAtTime(f0 * (0.92 + Math.random() * 0.16), t);
+    osc.frequency.exponentialRampToValueAtTime(f1, t + dur);
+    gain.gain.setValueAtTime(vol, t);
+    gain.gain.exponentialRampToValueAtTime(0.001, t + dur);
+    osc.connect(gain); gain.connect(audioCtx.destination);
+    osc.start(t); osc.stop(t + dur);
+  } catch (e) {}
+}
+
+// 粒子系统（破坏碎屑 + 圣殿灵尘/绯樱花瓣）
+const particles = [];
+const partBuf = gl.createBuffer();
+function spawnBreakParticles(wx, wy, wz, color) {
+  for (let i = 0; i < 16; i++) {
+    particles.push({
+      x: wx + 0.15 + Math.random() * 0.7,
+      y: wy + 0.15 + Math.random() * 0.7,
+      z: wz + 0.15 + Math.random() * 0.7,
+      vx: (Math.random() - 0.5) * 4.2,
+      vy: 1.5 + Math.random() * 3.8,
+      vz: (Math.random() - 0.5) * 4.2,
+      life: 0.45 + Math.random() * 0.35,
+      size: 65 + Math.random() * 45,
+      color: [color[0] * (0.85 + Math.random() * 0.25), color[1] * (0.85 + Math.random() * 0.25), color[2] * (0.85 + Math.random() * 0.25)],
+      grav: 14,
+    });
+  }
+}
+const motes = [];
+for (let i = 0; i < 95; i++) {
+  const ang = Math.random() * Math.PI * 2;
+  const r = Math.random() * 58;
+  const isPink = Math.random() > 0.55;
+  motes.push({
+    x: Math.cos(ang) * r,
+    y: 28 + Math.random() * 56,
+    z: Math.sin(ang) * r,
+    vy: isPink ? -0.35 - Math.random() * 0.3 : 0.18 + Math.random() * 0.22,
+    phase: Math.random() * Math.PI * 2,
+    size: isPink ? 58 : 72,
+    color: isPink ? [0.99, 0.74, 0.84] : [1.0, 0.88, 0.56],
+  });
+}
+
+// 玩家 AABB 碰撞检测
+function collidesAt(px, py, pz) {
+  const r = player.radius;
+  const x0 = Math.floor(px - r), x1 = Math.floor(px + r);
+  const y0 = Math.floor(py), y1 = Math.floor(py + player.height - 0.02);
+  const z0 = Math.floor(pz - r), z1 = Math.floor(pz + r);
+  for (let y = y0; y <= y1; y++) {
+    for (let z = z0; z <= z1; z++) {
+      for (let x = x0; x <= x1; x++) {
+        if (BLOCK_DEF[getBlockWorld(x, y, z)].solid) return true;
+      }
+    }
+  }
+  return false;
+}
+function isInWater(px, py, pz) {
+  return getBlockWorld(Math.floor(px), Math.floor(py), Math.floor(pz)) === B.WATER;
+}
+
+// 精准 3D DDA 体素射线检测 (Amanatides & Woo)
+function raycast(ox, oy, oz, dx, dy, dz, maxDist = 7.5) {
+  let x = Math.floor(ox), y = Math.floor(oy), z = Math.floor(oz);
+  const sx = dx >= 0 ? 1 : -1;
+  const sy = dy >= 0 ? 1 : -1;
+  const sz = dz >= 0 ? 1 : -1;
+  const tdx = dx === 0 ? 1e9 : Math.abs(1 / dx);
+  const tdy = dy === 0 ? 1e9 : Math.abs(1 / dy);
+  const tdz = dz === 0 ? 1e9 : Math.abs(1 / dz);
+  let tmx = dx >= 0 ? (x + 1 - ox) * tdx : (ox - x) * tdx;
+  let tmy = dy >= 0 ? (y + 1 - oy) * tdy : (oy - y) * tdy;
+  let tmz = dz >= 0 ? (z + 1 - oz) * tdz : (oz - z) * tdz;
+  let t = 0, nx = 0, ny = 0, nz = 0;
+
+  while (t <= maxDist) {
+    const id = getBlockWorld(x, y, z);
+    if (id !== B.AIR && id !== B.WATER) {
+      return { x, y, z, id, nx, ny, nz };
+    }
+    if (tmx < tmy) {
+      if (tmx < tmz) { x += sx; t = tmx; tmx += tdx; nx = -sx; ny = 0; nz = 0; }
+      else { z += sz; t = tmz; tmz += tdz; nx = 0; ny = 0; nz = -sz; }
+    } else {
+      if (tmy < tmz) { y += sy; t = tmy; tmy += tdy; nx = 0; ny = -sy; nz = 0; }
+      else { z += sz; t = tmz; tmz += tdz; nx = 0; ny = 0; nz = -sz; }
+    }
+  }
+  return null;
+}
+
+function getLookDir() {
+  const cp = Math.cos(player.pitch);
+  return [-Math.sin(player.yaw) * cp, Math.sin(player.pitch), -Math.cos(player.yaw) * cp];
+}
+
+function doBreakBlock() {
+  if (!state.hit) return;
+  const { x, y, z, id } = state.hit;
+  if (id === B.BEDROCK) return;
+  const def = BLOCK_DEF[id];
+  if (setBlockWorld(x, y, z, B.AIR)) {
+    spawnBreakParticles(x, y, z, def.color);
+    playSnd(def.snd, false);
+    player.swingTimer = 0.22;
+  }
+}
+function doPlaceBlock() {
+  if (!state.hit) return;
+  const blockId = state.hotbar[state.slot];
+  if (!blockId) return;
+  const px = state.hit.x + state.hit.nx;
+  const py = state.hit.y + state.hit.ny;
+  const pz = state.hit.z + state.hit.nz;
+  if (py <= 0 || py >= CHUNK_Y - 1) return;
+  // 防止将实心方块放进玩家自身碰撞体内
+  if (BLOCK_DEF[blockId].solid) {
+    const r = player.radius;
+    const overlap =
+      px + 1 > player.x - r && px < player.x + r &&
+      py + 1 > player.y && py < player.y + player.height &&
+      pz + 1 > player.z - r && pz < player.z + r;
+    if (overlap) return;
+  }
+  if (setBlockWorld(px, py, pz, blockId)) {
+    playSnd(BLOCK_DEF[blockId].snd, true);
+    player.swingTimer = 0.22;
+  }
+}
+
+/* =====================================================================
+ * UI 初始化（快捷栏、方块库、传送点、事件绑定）
+ * ===================================================================== */
+const iconCache = new Map();
+function getIcon(id) {
+  if (!iconCache.has(id)) iconCache.set(id, atlasData.makeBlockIcon(id));
+  return iconCache.get(id);
+}
+function renderHotbar() {
+  const hb = document.getElementById("hotbar");
+  hb.innerHTML = "";
+  for (let i = 0; i < 9; i++) {
+    const id = state.hotbar[i];
+    const div = document.createElement("div");
+    div.className = "slot" + (i === state.slot ? " active" : "");
+    const key = document.createElement("span");
+    key.className = "slot-key"; key.textContent = String(i + 1);
+    const ic = getIcon(id).cloneNode(true);
+    ic.getContext("2d").drawImage(getIcon(id), 0, 0);
+    div.appendChild(key);
+    div.appendChild(ic);
+    div.onclick = () => selectSlot(i);
+    hb.appendChild(div);
+  }
+}
+function selectSlot(i) {
+  state.slot = (i + 9) % 9;
+  renderHotbar();
+  const lbl = document.getElementById("selected-label");
+  lbl.textContent = BLOCK_DEF[state.hotbar[state.slot]].name;
+  lbl.classList.add("show");
+  state.selLabelTimer = 1.8;
+}
+
+function buildModals() {
+  const bg = document.getElementById("block-grid");
+  for (let id = 1; id < BLOCK_DEF.length; id++) {
+    const def = BLOCK_DEF[id];
+    if (!def || !def.placeable) continue;
+    const item = document.createElement("div");
+    item.className = "block-item";
+    const ic = getIcon(id).cloneNode(true);
+    ic.getContext("2d").drawImage(getIcon(id), 0, 0);
+    const sp = document.createElement("span");
+    sp.textContent = def.name;
+    item.appendChild(ic); item.appendChild(sp);
+    item.onclick = () => {
+      state.hotbar[state.slot] = id;
+      selectSlot(state.slot);
+      closeModal("inv-modal");
+    };
+    bg.appendChild(item);
+  }
+
+  const tg = document.getElementById("tp-grid");
+  for (const lm of LANDMARKS) {
+    const item = document.createElement("div");
+    item.className = "tp-item";
+    item.innerHTML = `<div class="tp-name">${lm.name}</div><div class="tp-desc">${lm.sub}</div>`;
+    item.onclick = () => {
+      teleportTo(lm);
+      closeModal("tp-modal");
+    };
+    tg.appendChild(item);
+  }
+
+  document.querySelectorAll("[data-close]").forEach(btn => {
+    btn.onclick = () => closeModal(btn.getAttribute("data-close"));
+  });
+
+  const optRd = document.getElementById("opt-rd");
+  optRd.oninput = () => {
+    state.renderDist = Number(optRd.value);
+    document.getElementById("lbl-rd").textContent = String(state.renderDist);
+  };
+  const optTime = document.getElementById("opt-time");
+  optTime.oninput = () => {
+    state.dayFrac = Number(optTime.value);
+    document.getElementById("lbl-time").textContent = formatDayTime(state.dayFrac);
+  };
+  document.getElementById("opt-cycle").onchange = (e) => { state.autoCycle = e.target.checked; };
+  document.getElementById("opt-mouse-flip").onchange = (e) => { state.flipY = e.target.checked; };
+}
+
+function formatDayTime(frac) {
+  const totalMin = Math.round(((frac * 24 + 6) % 24) * 60);
+  const hh = String((totalMin / 60) | 0).padStart(2, "0");
+  const mm = String(totalMin % 60).padStart(2, "0");
+  return `${hh}:${mm}`;
+}
+
+function teleportTo(lm) {
+  player.x = lm.x; player.y = lm.y; player.z = lm.z;
+  player.vx = 0; player.vy = 0; player.vz = 0;
+  player.yaw = lm.yaw; player.pitch = lm.pitch;
+  if (lm.y > 40) player.flying = true;
+  ensureImmediateChunks(Math.floor(player.x / 16), Math.floor(player.z / 16), 2);
+  showLandmark(lm);
+}
+function showLandmark(lm) {
+  document.getElementById("lm-name").textContent = lm.name;
+  document.getElementById("lm-sub").textContent = lm.sub;
+  document.getElementById("landmark-banner").classList.add("show");
+  state.landmarkTimer = 3.2;
+}
+
+function anyModalOpen() {
+  return document.getElementById("inv-modal").classList.contains("open") ||
+         document.getElementById("tp-modal").classList.contains("open");
+}
+function openModal(id) {
+  closeModal("inv-modal"); closeModal("tp-modal");
+  document.getElementById(id).classList.add("open");
+  if (document.pointerLockElement) document.exitPointerLock();
+}
+function closeModal(id) {
+  document.getElementById(id).classList.remove("open");
+}
+
+function requestLock() {
+  try {
+    if (canvas.requestPointerLock) canvas.requestPointerLock();
+  } catch (e) {}
+}
+
+document.getElementById("btn-enter").onclick = () => {
+  state.started = true;
+  document.getElementById("title-overlay").classList.add("hidden");
+  document.getElementById("hud").classList.remove("hidden");
+  showLandmark(LANDMARKS[0]);
+  requestLock();
+};
+document.getElementById("btn-fly").onclick = () => { player.flying = !player.flying; player.vy = 0; };
+document.getElementById("btn-inv").onclick = () => openModal("inv-modal");
+document.getElementById("btn-tp").onclick = () => openModal("tp-modal");
+document.getElementById("btn-time").onclick = () => { state.dayFrac = (state.dayFrac + 0.16) % 1; };
+document.getElementById("btn-audio").onclick = (e) => {
+  state.audioOn = !state.audioOn;
+  e.currentTarget.innerHTML = `<kbd>V</kbd>音效${state.audioOn ? "开" : "关"}`;
+};
+document.getElementById("btn-hud").onclick = () => {
+  state.hudHidden = !state.hudHidden;
+  document.getElementById("hud").classList.toggle("hidden", state.hudHidden);
+};
+
+document.addEventListener("pointerlockchange", () => {
+  state.pointerLocked = (document.pointerLockElement === canvas);
+  document.getElementById("resume-tip").classList.toggle("show", state.started && !state.pointerLocked && !anyModalOpen());
+});
+
+canvas.addEventListener("contextmenu", e => e.preventDefault());
+canvas.addEventListener("mousedown", e => {
+  if (!state.started || anyModalOpen()) return;
+  if (!state.pointerLocked) {
+    requestLock();
+    state.dragging = true;
+    state.lastMX = e.clientX; state.lastMY = e.clientY;
+    // 在非锁定情况下也允许右/左键直接交互方块
+    if (e.button === 0 && e.shiftKey) doBreakBlock();
+    return;
+  }
+  if (e.button === 0) doBreakBlock();
+  else if (e.button === 2) doPlaceBlock();
+  else if (e.button === 1 && state.hit) {
+    // 中键吸管取方块
+    const idx = state.hotbar.indexOf(state.hit.id);
+    if (idx >= 0) selectSlot(idx);
+    else { state.hotbar[state.slot] = state.hit.id; selectSlot(state.slot); }
+  }
+});
+window.addEventListener("mouseup", () => { state.dragging = false; });
+window.addEventListener("mousemove", e => {
+  if (!state.started || anyModalOpen()) return;
+  const sens = 0.0024;
+  const sgnY = state.flipY ? 1 : -1;
+  if (state.pointerLocked) {
+    player.yaw -= e.movementX * sens;
+    player.pitch = clamp(player.pitch + e.movementY * sens * sgnY, -1.52, 1.52);
+  } else if (state.dragging) {
+    const dx = e.clientX - state.lastMX;
+    const dy = e.clientY - state.lastMY;
+    state.lastMX = e.clientX; state.lastMY = e.clientY;
+    player.yaw -= dx * sens * 1.4;
+    player.pitch = clamp(player.pitch + dy * sens * 1.4 * sgnY, -1.52, 1.52);
+  }
+});
+window.addEventListener("wheel", e => {
+  if (!state.started || anyModalOpen()) return;
+  selectSlot(state.slot + (e.deltaY > 0 ? 1 : -1));
+}, { passive: true });
+
+let lastSpaceTime = 0;
+window.addEventListener("keydown", e => {
+  if (e.code === "Escape") {
+    if (anyModalOpen()) { closeModal("inv-modal"); closeModal("tp-modal"); }
+    return;
+  }
+  if (!state.started) return;
+  if (e.code === "Space" || e.code === "Tab" || e.code.startsWith("Arrow")) e.preventDefault();
+  state.keys.add(e.code);
+  if (e.code === "KeyE") {
+    if (document.getElementById("inv-modal").classList.contains("open")) closeModal("inv-modal");
+    else openModal("inv-modal");
+  } else if (e.code === "KeyM") {
+    if (document.getElementById("tp-modal").classList.contains("open")) closeModal("tp-modal");
+    else openModal("tp-modal");
+  } else if (e.code === "KeyF") {
+    player.flying = !player.flying; player.vy = 0;
+  } else if (e.code === "KeyT") {
+    state.dayFrac = (state.dayFrac + 0.16) % 1;
+  } else if (e.code === "KeyH") {
+    state.hudHidden = !state.hudHidden;
+    document.getElementById("hud").classList.toggle("hidden", state.hudHidden);
+  } else if (e.code === "KeyV") {
+    state.audioOn = !state.audioOn;
+    document.getElementById("btn-audio").innerHTML = `<kbd>V</kbd>音效${state.audioOn ? "开" : "关"}`;
+  } else if (e.code === "Space" && !anyModalOpen()) {
+    const now = performance.now();
+    if (now - lastSpaceTime < 260) {
+      player.flying = !player.flying; player.vy = 0;
+    }
+    lastSpaceTime = now;
+  } else if (e.code.startsWith("Digit")) {
+    const n = parseInt(e.code.slice(5), 10);
+    if (n >= 1 && n <= 9) selectSlot(n - 1);
+  }
+});
+window.addEventListener("keyup", e => state.keys.delete(e.code));
+
+// 区块流式调度器
+function ensureImmediateChunks(pcx, pcz, radius) {
+  for (let dz = -radius; dz <= radius; dz++) {
+    for (let dx = -radius; dx <= radius; dx++) {
+      const k = chunkKey(pcx + dx, pcz + dz);
+      if (!chunks.has(k)) {
+        chunks.set(k, new Chunk(pcx + dx, pcz + dz));
+      }
+    }
+  }
+  for (let dz = -radius; dz <= radius; dz++) {
+    for (let dx = -radius; dx <= radius; dx++) {
+      const c = getChunk(pcx + dx, pcz + dz);
+      if (c && c.meshDirty) buildChunkMesh(c, gl, atlasData.tileUVs);
+    }
+  }
+}
+
+function streamChunks(pcx, pcz) {
+  const rd = state.renderDist;
+  // 按距离由近及远生成至多 2 个新区块 + 构建至多 3 个网格，保证漫游 60fps
+  let generated = 0;
+  let meshed = 0;
+  const missing = [];
+  for (let dz = -rd; dz <= rd; dz++) {
+    for (let dx = -rd; dx <= rd; dx++) {
+      const d2 = dx * dx + dz * dz;
+      if (d2 > (rd + 0.6) * (rd + 0.6)) continue;
+      const cx = pcx + dx, cz = pcz + dz;
+      const c = getChunk(cx, cz);
+      if (!c) missing.push({ cx, cz, d2 });
+      else if (c.meshDirty && meshed < 3) {
+        buildChunkMesh(c, gl, atlasData.tileUVs);
+        meshed++;
+      }
+    }
+  }
+  missing.sort((a, b) => a.d2 - b.d2);
+  for (const m of missing) {
+    if (generated >= 2) break;
+    const c = new Chunk(m.cx, m.cz);
+    chunks.set(c.key, c);
+    // 刷新邻块边缘以消除接缝
+    for (const [ox, oz] of [[1,0],[-1,0],[0,1],[0,-1]]) {
+      const n = getChunk(m.cx + ox, m.cz + oz);
+      if (n) n.meshDirty = true;
+    }
+    generated++;
+  }
+  // 卸载过远区块
+  const maxD2 = (rd + 2.5) * (rd + 2.5);
+  for (const [k, c] of chunks.entries()) {
+    const dx = c.cx - pcx, dz = c.cz - pcz;
+    if (dx * dx + dz * dz > maxD2) {
+      if (c.opaqueBuf) gl.deleteBuffer(c.opaqueBuf);
+      if (c.transBuf) gl.deleteBuffer(c.transBuf);
+      chunks.delete(k);
+    }
+  }
+}
+
+// 启动：构建神话蓝图 + 瞬间生成中心奇观（r=3 秒开，外圈无缝流式补全）
+buildMythologicalStructures();
+renderHotbar();
+buildModals();
+ensureImmediateChunks(0, 0, 3);
+document.getElementById("loading-badge").classList.add("hidden");
+
+// 暴露轻巧调试/检查接口（方便截图核验视角与地标）
+window.__GAME__ = {
+  get player() { return player; },
+  get state() { return state; },
+  teleportTo,
+  landmarks: LANDMARKS,
+  enterWorld() {
+    state.started = true;
+    document.getElementById("title-overlay").classList.add("hidden");
+    document.getElementById("hud").classList.remove("hidden");
+  },
+  setTime(frac) {
+    state.dayFrac = frac;
+    state.autoCycle = false;
+  },
+};
+
+// 物理与渲染主循环
+const matProj = new Float32Array(16);
+const matView = new Float32Array(16);
+const matVP = new Float32Array(16);
+const matInvVP = new Float32Array(16);
+
+function resize() {
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const w = Math.floor(window.innerWidth * dpr);
+  const h = Math.floor(window.innerHeight * dpr);
+  if (canvas.width !== w || canvas.height !== h) {
+    canvas.width = w; canvas.height = h;
+    gl.viewport(0, 0, w, h);
+  }
+}
+window.addEventListener("resize", resize);
+resize();
+
+let prevTime = performance.now();
+let fpsAcc = 0, fpsFrames = 0, fpsShow = 60;
+let totalTime = 0;
+
+function updatePlayer(dt) {
+  if (!state.started || anyModalOpen()) return;
+  const fwdX = -Math.sin(player.yaw), fwdZ = -Math.cos(player.yaw);
+  const rightX = Math.cos(player.yaw), rightZ = -Math.sin(player.yaw);
+
+  let mx = 0, mz = 0;
+  if (state.keys.has("KeyW") || state.keys.has("ArrowUp")) { mx += fwdX; mz += fwdZ; }
+  if (state.keys.has("KeyS") || state.keys.has("ArrowDown")) { mx -= fwdX; mz -= fwdZ; }
+  if (state.keys.has("KeyD") || state.keys.has("ArrowRight")) { mx += rightX; mz += rightZ; }
+  if (state.keys.has("KeyA") || state.keys.has("ArrowLeft")) { mx -= rightX; mz -= rightZ; }
+  const ml = Math.hypot(mx, mz);
+  if (ml > 0) { mx /= ml; mz /= ml; }
+
+  const sprint = state.keys.has("ControlLeft") || state.keys.has("ControlRight") || state.keys.has("KeyR");
+  const inWater = isInWater(player.x, player.y + 0.4, player.z);
+  const speed = player.flying ? (sprint ? 24 : 13) : (inWater ? 4.2 : (sprint ? 8.2 : 5.6));
+
+  if (player.flying) {
+    player.vx = mx * speed;
+    player.vz = mz * speed;
+    let my = 0;
+    if (state.keys.has("Space")) my += speed * 0.85;
+    if (state.keys.has("ShiftLeft") || state.keys.has("ShiftRight")) my -= speed * 0.85;
+    player.vy = my;
+    player.x += player.vx * dt;
+    player.y = clamp(player.y + player.vy * dt, 2, CHUNK_Y + 24);
+    player.z += player.vz * dt;
+  } else {
+    player.vx = mx * speed;
+    player.vz = mz * speed;
+    if (inWater) {
+      player.vy -= 8.0 * dt;
+      player.vy *= Math.pow(0.22, dt);
+      if (state.keys.has("Space")) player.vy = 4.2;
+    } else {
+      player.vy -= 26.0 * dt;
+      if (player.vy < -38) player.vy = -38;
+      if (state.keys.has("Space") && player.onGround) {
+        player.vy = 8.9;
+        player.onGround = false;
+      }
+    }
+    // 分轴滑动 AABB 碰撞
+    const nx = player.x + player.vx * dt;
+    if (!collidesAt(nx, player.y, player.z)) player.x = nx;
+    const nz = player.z + player.vz * dt;
+    if (!collidesAt(player.x, player.y, nz)) player.z = nz;
+    const ny = player.y + player.vy * dt;
+    if (!collidesAt(player.x, ny, player.z)) {
+      player.y = ny;
+      player.onGround = false;
+    } else {
+      if (player.vy < 0) player.onGround = true;
+      player.vy = 0;
+    }
+    // 防掉出基岩
+    if (player.y < 1) { player.y = 32; player.vy = 0; }
+  }
+
+  if (ml > 0 && player.onGround && !player.flying) player.walkBob += dt * 11.0;
+  if (player.swingTimer > 0) player.swingTimer = Math.max(0, player.swingTimer - dt);
+
+  // 射线检测高亮方块
+  const eyeY = player.y + player.eyeHeight;
+  const dir = getLookDir();
+  state.hit = raycast(player.x, eyeY, player.z, dir[0], dir[1], dir[2], 8.0);
+  const ti = document.getElementById("target-info");
+  if (state.hit) {
+    ti.textContent = BLOCK_DEF[state.hit.id].name;
+    ti.classList.add("show");
+  } else {
+    ti.classList.remove("show");
+  }
+
+  // 自动检测玩家踏入哪个神话奇观
+  for (const lm of LANDMARKS) {
+    if (lm.yMin !== undefined && (player.y < lm.yMin || player.y > lm.yMax)) continue;
+    const d = Math.hypot(player.x - lm.cx, player.z - lm.cz);
+    if (d < lm.r && state.activeLandmark !== lm.id) {
+      state.activeLandmark = lm.id;
+      showLandmark(lm);
+      break;
+    }
+  }
+}
+
+function drawTerrainPass(isTrans, atm, camX, camY, camZ, underwater) {
+  gl.useProgram(progTerrain);
+  gl.uniformMatrix4fv(gl.getUniformLocation(progTerrain, "uVP"), false, matVP);
+  gl.uniform3f(gl.getUniformLocation(progTerrain, "uCamPos"), camX, camY, camZ);
+  gl.uniform1f(gl.getUniformLocation(progTerrain, "uTime"), totalTime);
+  gl.uniform3fv(gl.getUniformLocation(progTerrain, "uSkyTint"), atm.skyTint);
+  gl.uniform3fv(gl.getUniformLocation(progTerrain, "uAmbient"), atm.ambient);
+  gl.uniform3fv(gl.getUniformLocation(progTerrain, "uFogColor"), atm.horizon);
+  gl.uniform3fv(gl.getUniformLocation(progTerrain, "uSunDir"), atm.sunDir);
+  gl.uniform1f(gl.getUniformLocation(progTerrain, "uFogStart"), state.renderDist * 10.5);
+  gl.uniform1f(gl.getUniformLocation(progTerrain, "uFogEnd"), state.renderDist * 15.8);
+  gl.uniform1f(gl.getUniformLocation(progTerrain, "uUnderwater"), underwater ? 1.0 : 0.0);
+
+  gl.activeTexture(gl.TEXTURE0);
+  gl.bindTexture(gl.TEXTURE_2D, atlasTex);
+  gl.uniform1i(gl.getUniformLocation(progTerrain, "uAtlas"), 0);
+
+  const aPos = gl.getAttribLocation(progTerrain, "aPos");
+  const aUV = gl.getAttribLocation(progTerrain, "aUV");
+  const aFaceAO = gl.getAttribLocation(progTerrain, "aFaceAO");
+  const aSky = gl.getAttribLocation(progTerrain, "aSky");
+  const aBlockLight = gl.getAttribLocation(progTerrain, "aBlockLight");
+  const aMat = gl.getAttribLocation(progTerrain, "aMat");
+
+  gl.enableVertexAttribArray(aPos);
+  gl.enableVertexAttribArray(aUV);
+  gl.enableVertexAttribArray(aFaceAO);
+  gl.enableVertexAttribArray(aSky);
+  gl.enableVertexAttribArray(aBlockLight);
+  gl.enableVertexAttribArray(aMat);
+
+  const stride = FLOATS_PER_VERT * 4;
+  for (const c of chunks.values()) {
+    const count = isTrans ? c.transCount : c.opaqueCount;
+    const buf = isTrans ? c.transBuf : c.opaqueBuf;
+    if (!count || !buf) continue;
+    gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+    gl.vertexAttribPointer(aPos, 3, gl.FLOAT, false, stride, 0);
+    gl.vertexAttribPointer(aUV, 2, gl.FLOAT, false, stride, 12);
+    gl.vertexAttribPointer(aFaceAO, 1, gl.FLOAT, false, stride, 20);
+    gl.vertexAttribPointer(aSky, 1, gl.FLOAT, false, stride, 24);
+    gl.vertexAttribPointer(aBlockLight, 3, gl.FLOAT, false, stride, 28);
+    gl.vertexAttribPointer(aMat, 1, gl.FLOAT, false, stride, 40);
+    gl.drawArrays(gl.TRIANGLES, 0, count);
+  }
+  gl.disableVertexAttribArray(aUV);
+  gl.disableVertexAttribArray(aFaceAO);
+  gl.disableVertexAttribArray(aSky);
+  gl.disableVertexAttribArray(aBlockLight);
+  gl.disableVertexAttribArray(aMat);
+}
+
+// 简易第一人称右下角手持方块预览（直接复用 terrain shader 画小立方体！）
+const handBuf = gl.createBuffer();
+function drawHeldBlock(atm, dt) {
+  if (!state.started || state.hudHidden) return;
+  const id = state.hotbar[state.slot];
+  const def = BLOCK_DEF[id];
+  if (!def) return;
+  const s = 0.24;
+  const verts = [];
+  const uv = atlasData.tileUVs;
+  for (let fi = 0; fi < 6; fi++) {
+    const f = FACES[fi];
+    const u = uv[def[f.uvSide]];
+    const pushV = (vi) => {
+      const vt = f.verts[vi];
+      verts.push(
+        (vt[0] - 0.5) * s, (vt[1] - 0.5) * s, (vt[2] - 0.5) * s,
+        f.u[vi] ? u[2] : u[0], f.v[vi] ? u[3] : u[1],
+        def.mat === MAT_EMISSIVE ? 1.0 : f.shade, 0.9, 0.15, 0.12, 0.08, def.mat
+      );
+    };
+    pushV(0); pushV(1); pushV(2); pushV(0); pushV(2); pushV(3);
+  }
+  // 构建小独立相机投影避免穿模
+  const handProj = new Float32Array(16);
+  mat4Perspective(handProj, 0.95, canvas.width / canvas.height, 0.05, 5.0);
+  const swing = Math.sin((player.swingTimer / 0.22) * Math.PI);
+  const bob = Math.sin(player.walkBob) * 0.014;
+  const ex = -0.46 + swing * 0.12;
+  const ey = 0.34 - Math.abs(bob) + swing * 0.08;
+  const ez = 0.85 - swing * 0.16;
+  const handView = new Float32Array(16);
+  mat4LookAt(handView, ex, ey, ez, 0, -0.05, 0, 0, 1, 0);
+  const handVP = new Float32Array(16);
+  mat4Mul(handVP, handProj, handView);
+
+  gl.clear(gl.DEPTH_BUFFER_BIT);
+  gl.useProgram(progTerrain);
+  gl.uniformMatrix4fv(gl.getUniformLocation(progTerrain, "uVP"), false, handVP);
+  gl.uniform3f(gl.getUniformLocation(progTerrain, "uCamPos"), ex, ey, ez);
+  gl.uniform1f(gl.getUniformLocation(progTerrain, "uFogStart"), 50.0);
+  gl.uniform1f(gl.getUniformLocation(progTerrain, "uFogEnd"), 100.0);
+  gl.uniform1f(gl.getUniformLocation(progTerrain, "uUnderwater"), 0.0);
+  gl.bindBuffer(gl.ARRAY_BUFFER, handBuf);
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(verts), gl.DYNAMIC_DRAW);
+  const stride = FLOATS_PER_VERT * 4;
+  const hPos = gl.getAttribLocation(progTerrain, "aPos");
+  const hUV = gl.getAttribLocation(progTerrain, "aUV");
+  const hFaceAO = gl.getAttribLocation(progTerrain, "aFaceAO");
+  const hSky = gl.getAttribLocation(progTerrain, "aSky");
+  const hBlock = gl.getAttribLocation(progTerrain, "aBlockLight");
+  const hMat = gl.getAttribLocation(progTerrain, "aMat");
+  gl.enableVertexAttribArray(hPos);
+  gl.enableVertexAttribArray(hUV);
+  gl.enableVertexAttribArray(hFaceAO);
+  gl.enableVertexAttribArray(hSky);
+  gl.enableVertexAttribArray(hBlock);
+  gl.enableVertexAttribArray(hMat);
+  gl.vertexAttribPointer(hPos, 3, gl.FLOAT, false, stride, 0);
+  gl.vertexAttribPointer(hUV, 2, gl.FLOAT, false, stride, 12);
+  gl.vertexAttribPointer(hFaceAO, 1, gl.FLOAT, false, stride, 20);
+  gl.vertexAttribPointer(hSky, 1, gl.FLOAT, false, stride, 24);
+  gl.vertexAttribPointer(hBlock, 3, gl.FLOAT, false, stride, 28);
+  gl.vertexAttribPointer(hMat, 1, gl.FLOAT, false, stride, 40);
+  gl.enable(gl.CULL_FACE);
+  gl.drawArrays(gl.TRIANGLES, 0, 36);
+  gl.disableVertexAttribArray(hUV);
+  gl.disableVertexAttribArray(hFaceAO);
+  gl.disableVertexAttribArray(hSky);
+  gl.disableVertexAttribArray(hBlock);
+  gl.disableVertexAttribArray(hMat);
+}
+
+function frame(now) {
+  requestAnimationFrame(frame);
+  const dt = Math.min(0.05, (now - prevTime) * 0.001);
+  prevTime = now;
+  totalTime += dt;
+
+  if (state.autoCycle) state.dayFrac = (state.dayFrac + dt * 0.0038) % 1.0;
+  if (state.landmarkTimer > 0) {
+    state.landmarkTimer -= dt;
+    if (state.landmarkTimer <= 0) document.getElementById("landmark-banner").classList.remove("show");
+  }
+  if (state.selLabelTimer > 0) {
+    state.selLabelTimer -= dt;
+    if (state.selLabelTimer <= 0) document.getElementById("selected-label").classList.remove("show");
+  }
+
+  updatePlayer(dt);
+
+  // 摄像机：标题阶段环绕蓬莱神域全景旋转！
+  let camX, camY, camZ, lookX, lookY, lookZ;
+  if (!state.started) {
+    const a = totalTime * 0.12 + 0.30;
+    camX = Math.sin(a) * 56;
+    camZ = Math.cos(a) * 56;
+    camY = 48 + Math.sin(totalTime * 0.24) * 3.8;
+    lookX = 0; lookY = 41; lookZ = -2;
+  } else {
+    const bob = (player.onGround && !player.flying) ? Math.sin(player.walkBob) * 0.045 : 0;
+    camX = player.x;
+    camY = player.y + player.eyeHeight + bob;
+    camZ = player.z;
+    const d = getLookDir();
+    lookX = camX + d[0];
+    lookY = camY + d[1];
+    lookZ = camZ + d[2];
+  }
+
+  // 流式区块管理
+  const pcx = Math.floor(camX / CHUNK_X);
+  const pcz = Math.floor(camZ / CHUNK_Z);
+  streamChunks(state.started ? pcx : 0, state.started ? pcz : 0);
+
+  const underwater = state.started && isInWater(camX, camY, camZ);
+  document.getElementById("underwater-tint").classList.toggle("active", underwater);
+
+  mat4Perspective(matProj, 1.12, canvas.width / canvas.height, 0.1, 340.0);
+  mat4LookAt(matView, camX, camY, camZ, lookX, lookY, lookZ, 0, 1, 0);
+  mat4Mul(matVP, matProj, matView);
+  mat4Invert(matInvVP, matVP);
+
+  const atm = getAtmosphere(state.dayFrac);
+
+  gl.clearColor(atm.horizon[0], atm.horizon[1], atm.horizon[2], 1.0);
+  gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+
+  // PASS 1: 天空穹顶
+  gl.disable(gl.DEPTH_TEST);
+  gl.disable(gl.CULL_FACE);
+  gl.disable(gl.BLEND);
+  gl.useProgram(progSky);
+  gl.uniformMatrix4fv(gl.getUniformLocation(progSky, "uInvVP"), false, matInvVP);
+  gl.uniform3f(gl.getUniformLocation(progSky, "uCamPos"), camX, camY, camZ);
+  gl.uniform3fv(gl.getUniformLocation(progSky, "uSunDir"), atm.sunDir);
+  gl.uniform3fv(gl.getUniformLocation(progSky, "uZenith"), atm.zenith);
+  gl.uniform3fv(gl.getUniformLocation(progSky, "uHorizon"), atm.horizon);
+  gl.uniform1f(gl.getUniformLocation(progSky, "uStarAlpha"), atm.starAlpha);
+  gl.uniform1f(gl.getUniformLocation(progSky, "uTime"), totalTime);
+  gl.bindBuffer(gl.ARRAY_BUFFER, skyQuadBuf);
+  const sPos = gl.getAttribLocation(progSky, "aPos");
+  gl.enableVertexAttribArray(sPos);
+  gl.vertexAttribPointer(sPos, 2, gl.FLOAT, false, 0, 0);
+  gl.drawArrays(gl.TRIANGLES, 0, 6);
+
+  // PASS 2: 不透明体素 & 镂空树叶
+  gl.enable(gl.DEPTH_TEST);
+  gl.depthMask(true);
+  gl.enable(gl.CULL_FACE);
+  gl.cullFace(gl.BACK);
+  drawTerrainPass(false, atm, camX, camY, camZ, underwater);
+
+  // PASS 3: 半透明水体 & 碧玉琉璃窗
+  gl.enable(gl.BLEND);
+  gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+  gl.disable(gl.CULL_FACE);
+  gl.depthMask(false);
+  drawTerrainPass(true, atm, camX, camY, camZ, underwater);
+  gl.depthMask(true);
+
+  // PASS 4: 准星瞄准方块高亮框
+  if (state.started && state.hit) {
+    gl.useProgram(progLine);
+    gl.uniformMatrix4fv(gl.getUniformLocation(progLine, "uVP"), false, matVP);
+    gl.uniform4f(gl.getUniformLocation(progLine, "uColor"), 1.0, 0.90, 0.58, 0.85);
+    gl.bindBuffer(gl.ARRAY_BUFFER, wireBuf);
+    gl.bufferData(gl.ARRAY_BUFFER, buildWireCube(state.hit.x, state.hit.y, state.hit.z), gl.DYNAMIC_DRAW);
+    const lPos = gl.getAttribLocation(progLine, "aPos");
+    gl.enableVertexAttribArray(lPos);
+    gl.vertexAttribPointer(lPos, 3, gl.FLOAT, false, 0, 0);
+    gl.drawArrays(gl.LINES, 0, 24);
+  }
+
+  // PASS 5: 破坏碎屑与神域灵尘粒子
+  const pArr = [];
+  for (let i = particles.length - 1; i >= 0; i--) {
+    const p = particles[i];
+    p.life -= dt;
+    if (p.life <= 0) { particles.splice(i, 1); continue; }
+    p.vy -= p.grav * dt;
+    p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt;
+    pArr.push(p.x, p.y, p.z, p.color[0], p.color[1], p.color[2], p.size);
+  }
+  for (const m of motes) {
+    m.y += m.vy * dt;
+    m.x += Math.sin(totalTime * 0.6 + m.phase) * 0.35 * dt;
+    m.z += Math.cos(totalTime * 0.5 + m.phase) * 0.35 * dt;
+    if (m.y < 26) m.y = 82;
+    if (m.y > 84) m.y = 28;
+    pArr.push(m.x, m.y, m.z, m.color[0], m.color[1], m.color[2], m.size);
+  }
+  if (pArr.length > 0) {
+    gl.useProgram(progPart);
+    gl.uniformMatrix4fv(gl.getUniformLocation(progPart, "uVP"), false, matVP);
+    gl.uniform1f(gl.getUniformLocation(progPart, "uAlpha"), 0.85);
+    gl.bindBuffer(gl.ARRAY_BUFFER, partBuf);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(pArr), gl.DYNAMIC_DRAW);
+    const pa = gl.getAttribLocation(progPart, "aPos");
+    const pc = gl.getAttribLocation(progPart, "aColor");
+    const ps = gl.getAttribLocation(progPart, "aSize");
+    gl.enableVertexAttribArray(pa);
+    gl.enableVertexAttribArray(pc);
+    gl.enableVertexAttribArray(ps);
+    gl.vertexAttribPointer(pa, 3, gl.FLOAT, false, 28, 0);
+    gl.vertexAttribPointer(pc, 3, gl.FLOAT, false, 28, 12);
+    gl.vertexAttribPointer(ps, 1, gl.FLOAT, false, 28, 24);
+    gl.drawArrays(gl.POINTS, 0, pArr.length / 7);
+    gl.disableVertexAttribArray(pc);
+    gl.disableVertexAttribArray(ps);
+  }
+
+  // PASS 6: 手持 3D 方块
+  gl.disable(gl.BLEND);
+  drawHeldBlock(atm, dt);
+
+  // HUD 刷新
+  fpsAcc += dt; fpsFrames++;
+  if (fpsAcc >= 0.4) {
+    fpsShow = Math.round(fpsFrames / fpsAcc);
+    fpsAcc = 0; fpsFrames = 0;
+    document.getElementById("hud-fps").textContent = `${fpsShow} FPS`;
+    document.getElementById("hud-pos").textContent = `X ${Math.floor(player.x)} · Y ${Math.floor(player.y)} · Z ${Math.floor(player.z)}`;
+    document.getElementById("hud-mode").textContent = player.flying ? "御风飞行" : (underwater ? "潜泳中" : "步行模式");
+    const tStr = formatDayTime(state.dayFrac);
+    document.getElementById("hud-time").textContent = tStr;
+    document.getElementById("lbl-time").textContent = tStr;
+    document.getElementById("hud-chunks").textContent = `区块 ${chunks.size}`;
+  }
+}
+
+requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
