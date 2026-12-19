@@ -193,10 +193,10 @@ NAGI STUDIO 的 LLM 测评案例集：把「模型 × Harness × 思考配额」
 | Qwen4-Max<br><sub>Alibaba</sub> | 14 | Claude Code · High / Max |
 | Qwen3.8-Max-Preview<br><sub>Alibaba</sub> | 06 | Qoder · Default<br>Qwen Studio Web · Thinking |
 | Qwen3.8-Max<br><sub>Alibaba</sub> | 05<br><sub>（仅展示 05）</sub> | Qwen Work Assistant · Auto |
-| Qwen3.7-Max<br><sub>Alibaba</sub> | 03 | Qoder · Default |
-| Qwen 3.6 27B<br><sub>Alibaba</sub> | 01<br><sub>（仅展示 01）</sub> | OMP · Default |
 | Qoder Ultimate<br><sub>Alibaba</sub> | 05 | Qoder · Default / Max |
 | Qwen 3.8 27B<br><sub>Alibaba</sub> | 01<br><sub>（仅展示 01）</sub> | OMP · Default |
+| Qwen3.7-Max<br><sub>Alibaba</sub> | 03 | Qoder · Default |
+| Qwen 3.6 27B<br><sub>Alibaba</sub> | 01<br><sub>（仅展示 01）</sub> | OMP · Default |
 | Step 5<br><sub>StepFun</sub> | 14 | Codex CLI · Max<br>Step Code · Max |
 | Step 3.7 Flash<br><sub>StepFun</sub> | 02 | Claude Code · High |
 | Spark X2.6<br><sub>iFlytek</sub> | 01 | Spark Web Agent · Reasoning |
@@ -205,6 +205,7 @@ NAGI STUDIO 的 LLM 测评案例集：把「模型 × Harness × 思考配额」
 | Inkling<br><sub>Thinking Machines Lab</sub> | 02 | Tinker Web · xHigh |
 | Inkling-Small<br><sub>Thinking Machines Lab</sub> | 03 | Tinker Web · xHigh |
 | Space-Bunny<br><sub>WorkBuddy</sub> | 05<br><sub>（仅展示 05）</sub> | WorkBuddy · 极数 |
+| openrouter-next<br><sub>Undisclosed</sub> | 12 | Harness A · High / Max<br>Harness B · High / Max |
 <!-- registry:end -->
 
 </details>
