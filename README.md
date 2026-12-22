@@ -115,7 +115,7 @@ NAGI STUDIO 的 LLM 测评案例集：把「模型 × Harness × 思考配额」
 
 | 模型 / 厂商 | 产出 | 运行环境 · 思考配额 |
 |---|---|---|
-| Claude Opus 5.6<br><sub>Anthropic</sub> | 14 | Claude Code · High / Medium |
+| Claude Opus 5.6<br><sub>Anthropic</sub> | 21 | Claude Code · High / Medium / Low |
 | Claude Opus 5.5<br><sub>Anthropic</sub> | 39 | Claude Code · Max / xhigh / High / Medium / Low<br>Kiro · High |
 | Claude Sonnet 5.5<br><sub>Anthropic</sub> | 17 | Claude Code · High / Max / xhigh |
 | Claude Haiku 5.5<br><sub>Anthropic</sub> | 06 | Claude Code · High |
