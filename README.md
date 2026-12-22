@@ -178,16 +178,17 @@ NAGI STUDIO 的 LLM 测评案例集：把「模型 × Harness × 思考配额」
 | MiMo V2.5<br><sub>Xiaomi</sub> | 03 | MiMo Code · High |
 | MiMo v2.5 Pro<br><sub>Xiaomi</sub> | 03 | Claude Code · Max<br>MiMo Code · Max |
 | MiMo v2.5 Pro UltraSpeed<br><sub>Xiaomi</sub> | 05 | Web · Default |
+| Kimi K3.2 Flash<br><sub>Moonshot AI</sub> | 12 | Claude Code · High / Max<br>Kimi Code · High / Max |
 | Kimi K3.1 Pro<br><sub>Moonshot AI</sub> | 28 | Claude Code · High / Low / Max<br>Kimi Code · Max |
 | Kimi K3<br><sub>Moonshot AI</sub> | 14 | Claude Code · Max<br>Kimi Code · Max<br>Kimi Web · Max |
 | Kimi K2.8 Preview<br><sub>Moonshot AI</sub> | 07 | Claude Code · Max |
 | Kimi K2.7-Code<br><sub>Moonshot AI</sub> | 04 | Kimi Code · Thinking<br>Qoder · Default |
 | Kimi K2.6<br><sub>Moonshot AI</sub> | 02 | Kimi Code · Thinking |
 | MiniMax M4<br><sub>MiniMax</sub> | 06 | MiniMax Code · Max |
-| Space-Bunny<br><sub>MiniMax</sub> | 05<br><sub>（仅展示 05）</sub> | WorkBuddy · 极数 |
 | MiniMax M3.1 Flash<br><sub>MiniMax</sub> | 06 | WorkBuddy · Ultra |
 | MiniMax M3<br><sub>MiniMax</sub> | 03 | MiniMax Code Web · Thinking<br>Qoder · Default |
 | MiniMax M2.7<br><sub>MiniMax</sub> | 01 | MiniMax Code Web · Thinking |
+| Space-Bunny<br><sub>MiniMax</sub> | 05<br><sub>（仅展示 05）</sub> | WorkBuddy · 极数 |
 | GLM-5.3 Flash<br><sub>Zhipu AI</sub> | 11 | DeepSeek Harness · Max<br>WorkBuddy · High |
 | GLM-5.2<br><sub>Zhipu AI</sub> | 08 | ZCode · Max<br>Qoder · Max<br>Cursor · High |
 | GLM-5.1<br><sub>Zhipu AI</sub> | 01 | ZCode · Max |
@@ -195,10 +196,10 @@ NAGI STUDIO 的 LLM 测评案例集：把「模型 × Harness × 思考配额」
 | Qwen4-Max<br><sub>Alibaba</sub> | 14 | Claude Code · High / Max |
 | Qwen3.8-Max-Preview<br><sub>Alibaba</sub> | 06 | Qoder · Default<br>Qwen Studio Web · Thinking |
 | Qwen3.8-Max<br><sub>Alibaba</sub> | 05<br><sub>（仅展示 05）</sub> | Qwen Work Assistant · Auto |
-| Qoder Ultimate<br><sub>Alibaba</sub> | 05 | Qoder · Default / Max |
-| Qwen 3.8 27B<br><sub>Alibaba</sub> | 01<br><sub>（仅展示 01）</sub> | OMP · Default |
 | Qwen3.7-Max<br><sub>Alibaba</sub> | 03 | Qoder · Default |
 | Qwen 3.6 27B<br><sub>Alibaba</sub> | 01<br><sub>（仅展示 01）</sub> | OMP · Default |
+| Qoder Ultimate<br><sub>Alibaba</sub> | 05 | Qoder · Default / Max |
+| Qwen 3.8 27B<br><sub>Alibaba</sub> | 01<br><sub>（仅展示 01）</sub> | OMP · Default |
 | Step 5<br><sub>StepFun</sub> | 14 | Codex CLI · Max<br>Step Code · Max |
 | Step 3.7 Flash<br><sub>StepFun</sub> | 02 | Claude Code · High |
 | Spark X2.6<br><sub>iFlytek</sub> | 01 | Spark Web Agent · Reasoning |
@@ -206,7 +207,6 @@ NAGI STUDIO 的 LLM 测评案例集：把「模型 × Harness × 思考配额」
 | Spark X2<br><sub>iFlytek</sub> | 01 | Web · Reasoning |
 | Inkling<br><sub>Thinking Machines Lab</sub> | 02 | Tinker Web · xHigh |
 | Inkling-Small<br><sub>Thinking Machines Lab</sub> | 03 | Tinker Web · xHigh |
-| openrouter-next<br><sub>Undisclosed</sub> | 12 | Harness A · High / Max<br>Harness B · High / Max |
 <!-- registry:end -->
 
 </details>
