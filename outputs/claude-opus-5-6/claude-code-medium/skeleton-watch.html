@@ -1,0 +1,986 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>NOCTURNE · Calibre N-01 镂空机械表</title>
+<style>
+:root{
+  --ink:#ece6dd; --mute:#948d84; --faint:#5d5852; --gold:#dcb18e; --line:rgba(236,230,221,.13);
+  --glass:rgba(13,13,15,.72);
+  --serif:"Cormorant Garamond","Bodoni 72","Didot","Songti SC","Noto Serif CJK SC","Noto Serif SC","SimSun",serif;
+  --sans:"Avenir Next","Helvetica Neue","PingFang SC","Noto Sans CJK SC","Microsoft YaHei",system-ui,sans-serif;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;overflow:hidden;background:#060607;color:var(--ink);font-family:var(--sans);-webkit-font-smoothing:antialiased}
+canvas#gl{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab;outline:none}
+canvas#gl.drag{cursor:grabbing} canvas#gl.hit{cursor:pointer}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+button:focus-visible,input:focus-visible,canvas:focus-visible{outline:1px solid var(--gold);outline-offset:3px}
+
+header{position:fixed;left:36px;top:30px;pointer-events:none;z-index:4}
+header h1{font:400 25px/1 var(--serif);letter-spacing:.3em}
+header p{margin-top:11px;font-size:12px;color:var(--mute);letter-spacing:.08em}
+
+#overlay{position:fixed;inset:0;pointer-events:none;z-index:2;overflow:hidden}
+#overlay svg{position:absolute;inset:0;width:100%;height:100%}
+#overlay line{stroke:var(--gold);stroke-width:1;opacity:.45}
+#overlay circle{fill:var(--gold)}
+#overlay g{transition:opacity .3s;opacity:0} #overlay g.on{opacity:1}
+#overlay g.hot line{opacity:1}
+.tag{position:absolute;left:0;top:0;white-space:nowrap;font-size:12.5px;line-height:1.2;color:#cfc8be;padding:5px 9px;
+  opacity:0;transition:opacity .3s,color .2s,background .2s;will-change:transform;background:rgba(7,7,8,.5);border-radius:2px}
+.tag.on{opacity:1}
+.tag.hot{color:#16110d;background:var(--gold);z-index:3}
+
+aside{position:fixed;right:28px;top:28px;bottom:28px;width:322px;z-index:5;background:var(--glass);border:1px solid var(--line);
+  backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);border-radius:4px;display:flex;flex-direction:column;
+  transition:transform .6s cubic-bezier(.2,.8,.2,1),visibility .6s}
+body.nopanel aside{transform:translateX(calc(100% + 40px));visibility:hidden}
+.view{padding:26px 24px 20px;overflow-y:auto;flex:1;scrollbar-width:thin;scrollbar-color:#4a443d transparent}
+aside h2{font:400 25px/1.25 var(--serif);letter-spacing:.03em}
+.sub{color:var(--mute);font-size:12.5px;margin-top:5px;line-height:1.6}
+dl{display:grid;grid-template-columns:auto 1fr;margin-top:18px;font-size:13px}
+dt,dd{padding:8px 0;border-top:1px solid var(--line)} dt{color:var(--mute)}
+dd{text-align:right;font-variant-numeric:tabular-nums}
+.live{margin-top:20px;display:flex;justify-content:space-between;align-items:baseline}
+.live b{font:400 34px/1 var(--serif);font-variant-numeric:tabular-nums lining-nums;letter-spacing:.03em}
+.live span{font-size:12px;color:var(--mute)}
+.bar{height:2px;background:rgba(236,230,221,.14);margin-top:10px}
+.bar i{display:block;height:100%;background:var(--gold);width:0}
+.barl{display:flex;justify-content:space-between;font-size:12px;color:var(--mute);margin-top:18px;font-variant-numeric:tabular-nums}
+h3{font-size:12.5px;font-weight:500;color:var(--mute);margin:24px 0 6px}
+.list button{display:flex;justify-content:space-between;width:100%;padding:8px 0;border-top:1px solid var(--line);font-size:13px;text-align:left;transition:color .2s,padding .2s}
+.list button span{color:var(--faint);font-size:12px;transition:color .2s}
+.list button:hover,.list button.hot{color:var(--gold);padding-left:6px}
+.desc{font-size:13.5px;line-height:1.85;color:#cbc4ba;margin-top:18px}
+.back{font-size:12.5px;color:var(--gold);margin-bottom:18px;padding:4px 0}
+#detail{display:none} body.sel #detail{display:block} body.sel #spec{display:none}
+
+nav{position:fixed;left:36px;bottom:28px;z-index:4;display:flex;flex-direction:column;gap:14px;align-items:flex-start;max-width:calc(100vw - 420px)}
+body.nopanel nav{max-width:calc(100vw - 72px)}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.btn,.seg{height:36px;border:1px solid var(--line);border-radius:3px;background:var(--glass);font-size:13px;display:inline-flex;align-items:center;transition:border-color .2s,background .2s,color .2s}
+.btn{padding:0 14px;gap:9px}
+.btn:hover{border-color:rgba(220,177,142,.55)}
+.btn[aria-pressed=true]{background:var(--gold);border-color:var(--gold);color:#17110c}
+.btn.main{height:42px;padding:0 20px;font-size:14px}
+.seg button{height:100%;padding:0 12px;color:var(--mute);transition:color .2s}
+.seg button:hover{color:var(--ink)} .seg button[aria-pressed=true]{color:var(--gold)}
+.seg button+button{border-left:1px solid var(--line)}
+.sw{width:14px;height:14px;border-radius:50%;display:inline-block;vertical-align:-2px}
+input[type=range]{appearance:none;-webkit-appearance:none;width:170px;height:20px;background:none;cursor:pointer}
+input[type=range]::-webkit-slider-runnable-track{height:1px;background:rgba(236,230,221,.4)}
+input[type=range]::-moz-range-track{height:1px;background:rgba(236,230,221,.4)}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:13px;height:13px;border-radius:50%;background:var(--gold);margin-top:-6px}
+input[type=range]::-moz-range-thumb{width:13px;height:13px;border:0;border-radius:50%;background:var(--gold)}
+#ptoggle{position:fixed;right:40px;top:40px;z-index:6;width:30px;height:30px;font-size:19px;line-height:1;color:var(--mute)}
+#ptoggle:hover{color:var(--gold)}
+
+#load{position:fixed;inset:0;background:#060607;z-index:20;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:20px;transition:opacity 1.2s,visibility 1.2s;text-align:center;padding:30px}
+#load.off{opacity:0;visibility:hidden;pointer-events:none}
+#load strong{font:400 28px/1 var(--serif);letter-spacing:.34em;margin-right:-.34em}
+#load p{font-size:13px;color:var(--mute);line-height:1.8;max-width:440px}
+
+@media (max-width:860px){
+  header{left:18px;top:18px} header h1{font-size:19px}
+  aside{left:0;right:0;top:auto;bottom:0;width:auto;height:54vh;border-radius:12px 12px 0 0;border-width:1px 0 0}
+  body.nopanel aside{transform:translateY(105%)}
+  #ptoggle{right:12px;top:12px;width:44px;height:44px;border:1px solid var(--line);background:var(--glass);border-radius:3px}
+  nav,body.nopanel nav{left:12px;right:12px;bottom:max(12px,env(safe-area-inset-bottom));max-width:none;gap:8px}
+  body:not(.nopanel) nav{visibility:hidden}
+  .btn,.seg{height:40px} .btn{padding:0 11px} .seg button{padding:0 10px}
+  .row{gap:6px} #bt{display:none}
+}
+@media (max-height:640px) and (min-width:861px){nav{gap:8px}}
+</style>
+</head>
+<body>
+<canvas id="gl" tabindex="0" aria-label="可交互的三维镂空机械表，拖动旋转，滚轮缩放，点击零件查看说明"></canvas>
+<div id="overlay"><svg aria-hidden="true"></svg></div>
+
+<header><h1>NOCTURNE</h1><p>Calibre N-01 镂空手动上链腕表</p></header>
+
+<button id="ptoggle" aria-label="显示或隐藏机芯信息面板" title="机芯信息 (I)">×</button>
+<aside aria-label="机芯信息">
+  <div class="view" id="spec">
+    <h2>Calibre N-01</h2>
+    <p class="sub">传统杠杆擒纵，全镂空手动上链机芯</p>
+    <div class="live"><b id="clock">00:00:00</b><span id="clockl">与本地时间同步</span></div>
+    <div class="barl"><span>动力储存</span><span id="prv"></span></div>
+    <div class="bar"><i id="prb"></i></div>
+    <dl>
+      <dt>振频</dt><dd>18,000 次/时，2.5 Hz</dd>
+      <dt>摆幅</dt><dd>270°</dd>
+      <dt>宝石轴承</dt><dd>17 颗</dd>
+      <dt>动力储存</dt><dd>约 48 小时</dd>
+      <dt>机芯直径</dt><dd>32.0 mm</dd>
+      <dt>表壳直径</dt><dd>40.7 mm</dd>
+      <dt>擒纵轮</dt><dd>15 齿，每 6 秒一周</dd>
+    </dl>
+    <h3>齿轮系传动比</h3>
+    <dl style="margin-top:0" id="ratios"></dl>
+    <h3>零件</h3>
+    <div class="list" id="list"></div>
+  </div>
+  <div class="view" id="detail" aria-live="polite">
+    <button class="back" id="back">← 返回机芯总览</button>
+    <h2 id="dn"></h2><p class="sub" id="de"></p>
+    <p class="desc" id="dd"></p>
+    <dl id="ds"></dl>
+  </div>
+</aside>
+
+<nav aria-label="展示控制">
+  <div class="row">
+    <button class="btn main" id="bx" aria-pressed="false" title="空格键">爆炸视图</button>
+    <input type="range" id="xr" min="0" max="100" value="0" aria-label="爆炸程度">
+  </div>
+  <div class="row">
+    <div class="seg" role="group" aria-label="视角" id="views">
+      <button data-v="hero">主视角</button><button data-v="front">正面</button><button data-v="side">侧面</button><button data-v="back">背面</button>
+    </div>
+    <div class="seg" role="group" aria-label="时间流速" id="speed">
+      <button data-s="0.08">慢放</button><button data-s="1" aria-pressed="true">实时</button><button data-s="60">60 倍</button>
+    </div>
+    <div class="seg" role="group" aria-label="表壳材质" id="metal">
+      <button data-m="rose" aria-pressed="true" title="玫瑰金"><i class="sw" style="background:#d49a7a"></i></button><button data-m="steel" title="精钢"><i class="sw" style="background:#c4c8ce"></i></button><button data-m="black" title="黑色 DLC"><i class="sw" style="background:#33343a;box-shadow:0 0 0 1px #666"></i></button>
+    </div>
+  </div>
+  <div class="row">
+    <button class="btn" id="bw" title="W">上链</button>
+    <button class="btn" id="bl" aria-pressed="false" title="L">夜光</button>
+    <button class="btn" id="bt" aria-pressed="false" title="T">零件标签</button>
+    <button class="btn" id="br" aria-pressed="true" title="R">自动展示</button>
+    <button class="btn" id="bs" aria-pressed="false" title="S">走时声</button>
+  </div>
+</nav>
+
+<div id="load"><strong>NOCTURNE</strong><p id="lmsg">正在装配机芯…</p></div>
+
+<script>
+(async function(){
+'use strict';
+const $=s=>document.querySelector(s);
+const fail=m=>{ $('#lmsg').textContent=m; };
+
+/* ───────────── 加载 Three.js:依次尝试多个 CDN ───────────── */
+const VER='0.170.0';
+const CDNS=[`https://cdn.jsdelivr.net/npm/three@${VER}/`,`https://unpkg.com/three@${VER}/`,`https://registry.npmmirror.com/three/${VER}/files/`];
+let base=null;
+for(const c of CDNS){
+  try{
+    const ac=new AbortController(), t=setTimeout(()=>ac.abort(),7000);
+    const r=await fetch(c+'package.json',{signal:ac.signal}); clearTimeout(t);
+    if(r.ok){ base=c; break; }
+  }catch(e){}
+}
+if(!base) return fail('无法从 CDN 载入 Three.js。请检查网络连接，然后刷新页面。');
+const im=document.createElement('script'); im.type='importmap';
+im.textContent=JSON.stringify({imports:{three:base+'build/three.module.js','three/addons/':base+'examples/jsm/'}});
+document.head.appendChild(im);
+
+let THREE,EffectComposer,RenderPass,UnrealBloomPass,OutputPass,ShaderPass,Reflector;
+try{
+  THREE=await import('three');
+  [{EffectComposer},{RenderPass},{UnrealBloomPass},{OutputPass},{ShaderPass},{Reflector}]=await Promise.all([
+    import('three/addons/postprocessing/EffectComposer.js'),import('three/addons/postprocessing/RenderPass.js'),
+    import('three/addons/postprocessing/UnrealBloomPass.js'),import('three/addons/postprocessing/OutputPass.js'),
+    import('three/addons/postprocessing/ShaderPass.js'),import('three/addons/objects/Reflector.js')]);
+}catch(e){ console.error(e); return fail('Three.js 模块载入失败，请刷新重试。'); }
+await new Promise(r=>setTimeout(r,30));
+
+const {PI,sin,cos,abs,min,max,sqrt,hypot,atan2,floor,exp,sign}=Math, TAU=PI*2, D2R=PI/180;
+const clamp=(x,a=0,b=1)=>x<a?a:x>b?b:x, lerp=(a,b,t)=>a+(b-a)*t;
+const smooth=(a,b,x)=>{x=clamp((x-a)/(b-a));return x*x*(3-2*x)};
+const damp=(a,b,l,dt)=>lerp(b,a,exp(-l*dt));
+const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
+let seed=7; const rnd=()=>{seed=(seed*16807)%2147483647;return seed/2147483647};
+
+/* ───────────── 着色器补丁 ─────────────
+   1) 主光阴影同时压暗环境反射:让金属零件之间产生真实的接触遮蔽
+   2) 自发光加入菲涅尔分布:悬停高亮呈现边缘光而非平涂 */
+const C=THREE.ShaderChunk;
+C.lights_fragment_begin='float wKeySh=1.0;\n'+C.lights_fragment_begin.replace(
+  /directLight\.color \*= \( directLight\.visible && receiveShadow \) \? (getShadow\( spotShadowMap[^;]*?\)) : 1\.0;/,
+  `{ float sh=receiveShadow ? $1 : 1.0; directLight.color*=sh;
+     wKeySh=mix(.55,sh,smoothstep(-.05,.25,dot(geometryNormal,directLight.direction))); }`);
+C.aomap_fragment+='\n#ifdef STANDARD\nreflectedLight.indirectSpecular*=mix(.2,1.,wKeySh); reflectedLight.indirectDiffuse*=mix(.3,1.,wKeySh);\n#endif\n';
+C.emissivemap_fragment+='\n{ float fr=1.-abs(dot(normalize(normal),normalize(vViewPosition))); totalEmissiveRadiance*=.3+1.6*fr*fr; }\n';
+
+/* ───────────── 渲染器 ───────────── */
+const canvas=$('#gl');
+let renderer;
+try{ renderer=new THREE.WebGLRenderer({canvas,antialias:false,powerPreference:'high-performance'}); }
+catch(e){ return fail('此浏览器或设备未启用 WebGL 2，无法显示三维内容。'); }
+let pr=min(devicePixelRatio||1,2);
+renderer.setPixelRatio(pr);
+renderer.shadowMap.enabled=true;
+renderer.shadowMap.type=THREE.PCFShadowMap;
+renderer.toneMapping=THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure=1.08;
+const scene=new THREE.Scene();
+const camera=new THREE.PerspectiveCamera(27,1,5,900);
+
+/* ───────────── 摄影棚环境光:程序化柔光箱 ───────────── */
+const envMat=new THREE.ShaderMaterial({side:THREE.BackSide,depthWrite:false,toneMapped:false,
+ vertexShader:'varying vec3 d;void main(){d=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+ fragmentShader:`varying vec3 d;
+ float box(vec3 n,vec3 c,float w,float h,float s){c=normalize(c);vec3 r=normalize(cross(vec3(.001,1.,.002),c)),u=cross(c,r);
+  float z=dot(n,c);if(z<=0.02)return 0.;vec2 p=abs(vec2(dot(n,r),dot(n,u))/z);
+  return smoothstep(w+s,w-s,p.x)*smoothstep(h+s,h-s,p.y);}
+ void main(){vec3 n=normalize(d);
+  vec3 c=mix(vec3(.018,.018,.021),vec3(.085,.088,.098),smoothstep(-.35,.9,n.y));
+  c+=vec3(1.,.96,.9)*6.5*box(n,vec3(0.,1.,.12),.75,.42,.12);
+  c+=vec3(1.,.93,.84)*7.5*box(n,vec3(-.62,.5,.8),.30,.40,.07);
+  c+=vec3(1.,.95,.88)*9.*box(n,vec3(-1.,.05,.05),.10,.95,.05);
+  c+=vec3(.72,.85,1.)*7.*box(n,vec3(1.,.12,.32),.09,.85,.05);
+  c+=vec3(.9,.95,1.)*1.7*box(n,vec3(.42,.12,1.),.20,.55,.16);
+  c+=vec3(1.,.9,.8)*.75*box(n,vec3(-.1,-.42,1.),.75,.16,.14);
+  c+=vec3(.85,.92,1.)*5.*box(n,vec3(.35,.45,-1.),.60,.11,.05);
+  c+=vec3(1.,.85,.7)*3.*box(n,vec3(-.6,-.15,-1.),.07,.6,.05);
+  gl_FragColor=vec4(c,1.);}`});
+const envScene=new THREE.Scene(); envScene.add(new THREE.Mesh(new THREE.SphereGeometry(50,48,32),envMat));
+const pm=new THREE.PMREMGenerator(renderer);
+const envTex=pm.fromScene(envScene,0,.1,100).texture;
+
+const key=new THREE.SpotLight(0xfff0de,3.1,0,.34,.5,0);
+key.position.set(-42,62,92); key.castShadow=true;
+key.shadow.mapSize.set(2048,2048); key.shadow.bias=-.00025; key.shadow.normalBias=.035; key.shadow.radius=2.2;
+key.shadow.camera.near=50; key.shadow.camera.far=240;
+const rim=new THREE.DirectionalLight(0xbfd6ff,1.1); rim.position.set(60,18,-24);
+const fill=new THREE.DirectionalLight(0xffe2c6,.35); fill.position.set(30,-20,60);
+scene.add(key,key.target,rim,fill);
+
+/* ───────────── 程序化微表面纹理 ───────────── */
+function dataTex(w,h,fn,wrap=true,aniso=8){
+  const a=new Uint8Array(w*h*4);
+  for(let y=0,i=0;y<h;y++)for(let x=0;x<w;x++,i+=4){const c=fn((x+.5)/w,(y+.5)/h,x,y);
+    a[i]=clamp(c[0])*255;a[i+1]=clamp(c[1])*255;a[i+2]=clamp(c[2])*255;a[i+3]=255;}
+  const t=new THREE.DataTexture(a,w,h); t.generateMipmaps=true; t.minFilter=THREE.LinearMipmapLinearFilter; t.magFilter=THREE.LinearFilter;
+  t.anisotropy=aniso; if(wrap)t.wrapS=t.wrapT=THREE.RepeatWrapping; t.needsUpdate=true; return t;
+}
+const enc=(x,y)=>{const z=sqrt(max(0,1-x*x-y*y));return[x*.5+.5,y*.5+.5,z*.5+.5]};
+// 日内瓦波纹
+const lines=Array.from({length:512},()=>rnd()-.5);
+const geneva=dataTex(256,512,(u,v,x,y)=>{const a=(u-.5);return enc(a*.62+lines[y]*.04,lines[(y+(a*a*60|0)+512)%512]*.17)});
+geneva.repeat.set(1/2.3,1/6); geneva.rotation=-.42;
+const genevaC=dataTex(256,512,(u,v,x,y)=>{const g=lerp(.42,1,smooth(0,1,u))*(1-.5*smooth(.96,1,u))+lines[(y+((u-.5)**2*60|0))%512]*.1;return[g,g,g*1.015]});
+genevaC.repeat.copy(geneva.repeat);genevaC.rotation=geneva.rotation;
+// 珍珠圆点打磨:切向图 + 法线
+const PG=4,PR=.98;
+const pearl=(u,v)=>{const X=u*PG,Y=v*PG;let b=null;
+  for(let j=floor(Y)-1;j<=floor(Y)+2;j++)for(let i=floor(X)-1;i<=floor(X)+2;i++){const dx=X-i-.5,dy=Y-j-.5,r=hypot(dx,dy);if(r<PR){b=[dx,dy,r]}}return b||[0,1,1]};
+const pearlA=dataTex(256,256,(u,v)=>{const[x,y,r]=pearl(u,v),l=r||1;return[x/l*.5+.5,y/l*.5+.5,clamp(r*2.2)*(1-.75*smooth(.8,.98,r))]});
+const pearlN=dataTex(256,256,(u,v)=>{const[x,y,r]=pearl(u,v),k=.05+.022*sin(r*40);return enc(x*k,y*k)});
+pearlA.repeat.set(1/5.2,1/5.2); pearlN.repeat.copy(pearlA.repeat);
+// 同心圆磨砂:径向各向异性(以零件自身中心为原点)
+const radial=dataTex(256,256,(u,v)=>{const x=u-.5,y=v-.5,l=hypot(x,y)||1;return[x/l*.5+.5,y/l*.5+.5,.92]},false);
+radial.repeat.set(1/36,1/36); radial.offset.set(.5,.5);
+const grain=dataTex(256,256,(()=>{const n=Array.from({length:256},()=>rnd());return(u,v,x,y)=>{const g=.72+.28*n[y];return[g,g,g]}})());
+// 皮革
+const leatherN=(()=>{const N=512,h=new Float32Array(N*N),pts=[],gx=6,gy=9;
+  for(let j=0;j<gy;j++)for(let i=0;i<gx;i++)pts.push([(i+.5+(rnd()-.5)*.42+(j%2)*.45)/gx,(j+.5+(rnd()-.5)*.3)/gy]);
+  for(let y=0;y<N;y++)for(let x=0;x<N;x++){let a=9,b=9;const u=x/N,v=y/N;
+    for(const p of pts){let dx=abs(u-p[0]),dy=abs(v-p[1]);dx=min(dx,abs(1-dx));dy=min(dy,1-dy);const d=((dx*gx)**4+(dy*gy)**4)**.25;if(d<a){b=a;a=d}else if(d<b)b=d}
+    h[y*N+x]=smooth(0,.34,b-a)*1+rnd()*.05-.1*a}
+  return dataTex(N,N,(u,v,x,y)=>{const g=(a,b)=>h[((b+N)%N)*N+((a+N)%N)];return enc(clamp((g(x-2,y)-g(x+2,y))*.8,-.7,.7),clamp((g(x,y-2)-g(x,y+2))*.8,-.7,.7))})})();
+leatherN.repeat.set(1/20,1/24);
+
+/* ───────────── 材质库 ───────────── */
+const CASE={rose:{p:0xebbda2,b:0xdcab90},steel:{p:0xc3c7cd,b:0x9ea2a9},black:{p:0x3b3c42,b:0x26272b}};
+const phys=o=>{const e=o.env??1;delete o.env;const m=new THREE.MeshPhysicalMaterial(Object.assign({metalness:1,roughness:.2,envMap:envTex,envMapIntensity:e},o));m.userData.env=e;return m};
+const M={
+  casePolish:phys({color:CASE.rose.p,roughness:.09}),
+  caseBrush:phys({color:CASE.rose.b,roughness:.34,roughnessMap:grain,anisotropy:.75,anisotropyRotation:PI/2}),
+  brass:phys({color:0xe2b266,roughness:.3,anisotropy:.85,anisotropyMap:radial}),
+  brassEdge:phys({color:0xf0c680,roughness:.2}),
+  gold:phys({color:0xe8b878,roughness:.13}),
+  steel:phys({color:0xd6d9de,roughness:.13}),
+  steelBrush:phys({color:0xb6bac1,roughness:.3,anisotropy:.85,anisotropyMap:radial}),
+  bridge:phys({color:0x858b97,roughness:.3,map:genevaC,normalMap:geneva,anisotropy:.55}),
+  plate:phys({color:0x7b7d83,roughness:.4,normalScale:new THREE.Vector2(.55,.55),normalMap:pearlN,anisotropy:.3,anisotropyMap:pearlA}),
+  angle:phys({color:0xf3e7dc,roughness:.08}),
+  blued:phys({color:0x1b3db0,roughness:.15,env:1.5}),
+  spring:phys({color:0x8f98a8,roughness:.22}),
+  hair:phys({color:0x3a62e0,roughness:.2,env:1.5}),
+  ruby:phys({color:0xb0062c,metalness:0,roughness:.04,ior:1.77,clearcoat:1,clearcoatRoughness:.02,emissive:0x7a0018,env:1.3}),
+  dial:phys({color:0x1b1c20,roughness:.42,anisotropy:.8,anisotropyMap:radial}),
+  lume:phys({color:0xe4efe2,metalness:0,roughness:.7,emissive:0x3dffc0,emissiveIntensity:.12}),
+  leather:phys({color:0x0d0a09,metalness:0,roughness:.56,normalMap:leatherN,sheen:.12,sheenRoughness:.5,sheenColor:0x6b5444,env:.5,alphaHash:true,side:THREE.DoubleSide}),
+  stitch:phys({color:0x9a7458,metalness:0,roughness:.8,alphaHash:true}),
+  hole:phys({color:0x050506,metalness:.2,roughness:.8,env:.2}),
+  glass:phys({color:0x000000,metalness:0,roughness:.02,ior:1.77,specularColor:0xcfe0ff,specularIntensity:.55,transparent:true,blending:THREE.AdditiveBlending,depthWrite:false}),
+};
+M.lume.userData.em=true; M.ruby.userData.em=true;
+
+/* ───────────── 几何工具 ───────────── */
+const buf=()=>({p:[],n:[],u:[]});
+const toGeo=b=>{const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(b.p,3));g.setAttribute('normal',new THREE.Float32BufferAttribute(b.n,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(b.u,2));return g};
+const area=l=>{let a=0;for(let i=0,n=l.length;i<n;i++){const p=l[i],q=l[(i+1)%n];a+=p[0]*q[1]-q[0]*p[1]}return a/2};
+const circle=(x,y,r,n=64)=>Array.from({length:n},(_,i)=>[x+r*cos(i/n*TAU),y+r*sin(i/n*TAU)]);
+const inside=(p,l)=>{let c=false;for(let i=0,j=l.length-1;i<l.length;j=i++){const a=l[i],b=l[j];if((a[1]>p[1])!==(b[1]>p[1])&&p[0]<(b[0]-a[0])*(p[1]-a[1])/(b[1]-a[1])+a[0])c=!c}return c};
+
+// 带倒角的实体:outer + holes → {front,back,side}。侧壁含抛光倒角(anglage)
+function solid(outer,holes,z0,z1,b=.05,crease=.6){
+  const F=buf(),B=buf(),S=buf(), loops=[outer,...holes].map((l,i)=>((area(l)>0)===(i===0))?l:l.slice().reverse());
+  const ins=[];
+  for(const l of loops){
+    const n=l.length,en=[],inn=[];
+    for(let i=0;i<n;i++){const p=l[i],q=l[(i+1)%n],dx=q[0]-p[0],dy=q[1]-p[1],m=hypot(dx,dy)||1;en.push([dy/m,-dx/m])}
+    const vn=[],cr=[];
+    for(let i=0;i<n;i++){const a=en[(i-1+n)%n],c=en[i];let x=a[0]+c[0],y=a[1]+c[1],m=hypot(x,y)||1;x/=m;y/=m;
+      const d=clamp(a[0]*c[0]+a[1]*c[1],-1,1);cr.push(d<cos(crease));vn.push([x,y]);
+      const k=b/max(.5,x*c[0]+y*c[1]);inn.push([l[i][0]-x*k,l[i][1]-y*k])}
+    ins.push(inn);
+    let acc=0;
+    const rings=b>0?[[inn,z0],[l,z0+b],[l,z1-b],[inn,z1]]:[[l,z0],[l,z1]];
+    for(let i=0;i<n;i++){const j=(i+1)%n,na=cr[i]?en[i]:vn[i],nb=cr[j]?en[i]:vn[j],len=hypot(l[j][0]-l[i][0],l[j][1]-l[i][1]);
+      for(let r=0;r<rings.length-1;r++){
+        const [A,za]=rings[r],[Q,zb]=rings[r+1],tilt=rings.length===2||r===1?0:(r===0?-1:1),c=tilt?.7071:1,w=tilt*.7071;
+        const a0=[...A[i],za],a1=[...A[j],za],b0=[...Q[i],zb],b1=[...Q[j],zb];
+        S.p.push(...a0,...a1,...b1,...a0,...b1,...b0);
+        const NA=[na[0]*c,na[1]*c,w],NB=[nb[0]*c,nb[1]*c,w];S.n.push(...NA,...NB,...NB,...NA,...NB,...NA);
+        S.u.push(acc,za,acc+len,za,acc+len,zb,acc,za,acc+len,zb,acc,zb)}
+      acc+=len}
+  }
+  const v2=ins.map(l=>l.map(p=>new THREE.Vector2(p[0],p[1]))),all=v2.flat();
+  for(let [a,c,d] of THREE.ShapeUtils.triangulateShape(v2[0],v2.slice(1))){
+    let P=all[a],Q=all[c],R=all[d]; if((Q.x-P.x)*(R.y-P.y)-(R.x-P.x)*(Q.y-P.y)<0)[Q,R]=[R,Q];
+    for(const t of[P,Q,R]){F.p.push(t.x,t.y,z1);F.n.push(0,0,1);F.u.push(t.x,t.y)}
+    for(const t of[P,R,Q]){B.p.push(t.x,t.y,z0);B.n.push(0,0,-1);B.u.push(t.x,t.y)}
+  }
+  return{front:toGeo(F),back:toGeo(B),side:toGeo(S)};
+}
+// 车削件:profile 为 (r,z) 逆时针点列;法线解析计算
+function lathe(pts,seg=128,closed=false,crease=.5){
+  const b=buf(),n=pts.length,m=closed?n:n-1,en=[];
+  for(let i=0;i<m;i++){const p=pts[i],q=pts[(i+1)%n],dr=q[0]-p[0],dz=q[1]-p[1],l=hypot(dr,dz)||1;en.push([dz/l,-dr/l])}
+  const nv=(e,k)=>{const a=en[e],c=en[closed?(k+m)%m:k];if(!c||a[0]*c[0]+a[1]*c[1]<cos(crease))return a;const x=a[0]+c[0],y=a[1]+c[1],l=hypot(x,y)||1;return[x/l,y/l]};
+  let acc=0;
+  for(let i=0;i<m;i++){const p=pts[i],q=pts[(i+1)%n],np=nv(i,i-1),nq=nv(i,i+1),l=hypot(q[0]-p[0],q[1]-p[1]);
+    for(let s=0;s<seg;s++){const a=s/seg*TAU,c=(s+1)/seg*TAU,ca=cos(a),sa=sin(a),cc=cos(c),sc=sin(c);
+      const V=(k,t)=>{const[P,N,CC,SS,uu,vv]=t;b.p.push(P[0]*CC,P[0]*SS,P[1]);b.n.push(N[0]*CC,N[0]*SS,N[1]);b.u.push(uu,vv)};
+      const A=[p,np,ca,sa,a*18,acc],B=[p,np,cc,sc,c*18,acc],Cc=[q,nq,cc,sc,c*18,acc+l],D=[q,nq,ca,sa,a*18,acc+l];
+      if(p[0]>1e-6){V(0,A);V(0,B);V(0,Cc)} if(q[0]>1e-6){V(0,A);V(0,Cc);V(0,D)}}
+    acc+=l}
+  return toGeo(b);
+}
+const cyl=(r,z0,z1,b=.04,s=40)=>lathe([[0,z0],[r-b,z0],[r,z0+b],[r,z1-b],[r-b,z1],[0,z1]],s);
+const T=(g,x=0,y=0,z=0,rz=0,s=1)=>{const h=g.clone();if(rz)h.rotateZ(rz);if(s!==1)h.scale(s,s,s);return h.translate(x,y,z)};
+const TS=(s,...a)=>({front:T(s.front,...a),back:T(s.back,...a),side:T(s.side,...a)});
+
+/* 有向距离场 → 轮廓:夹板以平滑并集建模，自然形成圆润的手工过渡 */
+const sCirc=(x,y,r)=>(px,py)=>hypot(px-x,py-y)-r;
+const sRing=(x,y,r,w)=>(px,py)=>abs(hypot(px-x,py-y)-r)-w;
+const sArm=(a,c,b,r0,r1,n=12)=>{const P=[];for(let i=0;i<=n;i++){const t=i/n,k=1-t;P.push([k*k*a[0]+2*k*t*c[0]+t*t*b[0],k*k*a[1]+2*k*t*c[1]+t*t*b[1],lerp(r0,r1,t)])}
+  return(x,y)=>{let d=1e9;for(let i=0;i<n;i++){const p=P[i],q=P[i+1],ex=q[0]-p[0],ey=q[1]-p[1],h=clamp(((x-p[0])*ex+(y-p[1])*ey)/(ex*ex+ey*ey));d=min(d,hypot(x-p[0]-ex*h,y-p[1]-ey*h)-lerp(p[2],q[2],h))}return d}};
+const sLine=(a,b,r0,r1=r0)=>sArm(a,[(a[0]+b[0])/2,(a[1]+b[1])/2],b,r0,r1,2);
+const smin=(a,b,k)=>{const h=max(k-abs(a-b),0)/k;return min(a,b)-h*h*k*.25};
+const sU=(k,...f)=>(x,y)=>{let d=f[0](x,y);for(let i=1;i<f.length;i++)d=smin(d,f[i](x,y),k);return d};
+const sSub=(a,...f)=>(x,y)=>{let d=a(x,y);for(const g of f)d=max(d,-g(x,y));return d};
+const pol=(deg,r)=>[r*cos(deg*D2R),r*sin(deg*D2R)];
+function contour(f,x0,x1,y0,y1,st=.13,gap=.17){
+  const W=Math.ceil((x1-x0)/st)+1,H=Math.ceil((y1-y0)/st)+1,g=new Float32Array(W*H);
+  for(let j=0;j<H;j++)for(let i=0;i<W;i++)g[j*W+i]=f(x0+i*st,y0+j*st)||1e-6;
+  const pt=new Map(),adj=new Map();
+  const link=(a,b)=>{(adj.get(a)||adj.set(a,[]).get(a)).push(b);(adj.get(b)||adj.set(b,[]).get(b)).push(a)};
+  const hE=(i,j)=>{const k=2*(j*W+i);if(!pt.has(k)){const a=g[j*W+i],b=g[j*W+i+1];pt.set(k,[x0+(i+a/(a-b))*st,y0+j*st])}return k};
+  const vE=(i,j)=>{const k=2*(j*W+i)+1;if(!pt.has(k)){const a=g[j*W+i],b=g[(j+1)*W+i];pt.set(k,[x0+i*st,y0+(j+a/(a-b))*st])}return k};
+  for(let j=0;j<H-1;j++)for(let i=0;i<W-1;i++){
+    const a=g[j*W+i]<0,b=g[j*W+i+1]<0,c=g[(j+1)*W+i+1]<0,d=g[(j+1)*W+i]<0,e=[];
+    if(a!==b)e.push(hE(i,j));if(b!==c)e.push(vE(i+1,j));if(c!==d)e.push(hE(i,j+1));if(d!==a)e.push(vE(i,j));
+    if(e.length===2)link(e[0],e[1]);else if(e.length===4){link(e[0],e[1]);link(e[2],e[3])}
+  }
+  const seen=new Set(),loops=[];
+  for(const s of adj.keys()){if(seen.has(s))continue;const l=[];let c=s,p=-1;
+    while(!seen.has(c)){seen.add(c);l.push(pt.get(c));const a=adj.get(c),n=a[0]!==p&&!seen.has(a[0])?a[0]:a[1];p=c;if(n===undefined)break;c=n}
+    if(l.length<8)continue;
+    let L=0;const cum=[0];for(let i=0;i<l.length;i++){const q=l[(i+1)%l.length];L+=hypot(q[0]-l[i][0],q[1]-l[i][1]);cum.push(L)}
+    const n=max(10,Math.round(L/gap)),o=[];for(let i=0,k=0;i<n;i++){const t=i/n*L;while(cum[k+1]<t)k++;const a=l[k],q=l[(k+1)%l.length],h=(t-cum[k])/((cum[k+1]-cum[k])||1);o.push([lerp(a[0],q[0],h),lerp(a[1],q[1],h)])}
+    loops.push(o)}
+  const dep=loops.map((l,i)=>loops.reduce((c,m,j)=>c+(i!==j&&inside(l[0],m)?1:0),0)),out=[];
+  loops.forEach((l,i)=>{if(dep[i]%2===0)out.push({o:l,h:loops.filter((m,j)=>dep[j]===dep[i]+1&&inside(m[0],l))})});
+  return out;
+}
+const sdfSolid=(f,z0,z1,b,box=16.5,st)=>{const r=Array.isArray(box)?box:[-box,box,-box,box];return contour(f,...r,st,st?st*1.3:undefined).map(s=>solid(s.o,s.h,z0,z1,b))};
+
+/* 齿轮 */
+function gearLoop(N,m,lean=0){const rp=m*N/2,ra=rp+.92*m,rf=rp-1.15*m,p=TAU/N,o=[];
+  for(let i=0;i<N;i++)for(const[r,a]of[[rf,-.34],[rp-.3*m,-.27],[rp+.35*m,-.2],[ra,-.09],[ra,.09],[rp+.35*m,.2],[rp-.3*m,.27],[rf,.34]]){const t=(i+a+lean*(r-rf)/m)*p;o.push([r*cos(t),r*sin(t)])}return o}
+function windows(n,rh,rr,w,off=0){const H=[];for(let k=0;k<n;k++){const a=k/n*TAU+off,b=(k+1)/n*TAU+off,l=[];
+  const s0=Math.asin(w/2/rr),s1=Math.asin(min(.95,w/2/rh));
+  for(let i=0;i<=16;i++){const t=lerp(a+s0,b-s0,i/16);l.push([rr*cos(t),rr*sin(t)])}
+  for(let i=0;i<=8;i++){const t=lerp(b-s1,a+s1,i/8);l.push([rh*cos(t),rh*sin(t)])}H.push(l)}return H}
+
+/* ───────────── 零件注册 ───────────── */
+const rig=new THREE.Group(), watch=new THREE.Group(); rig.add(watch); scene.add(rig);
+const INFO={},GROUPS=[];
+class Part{
+  // id 可被多个组共享(如前后宝石);ex 为爆炸时沿轴线的位移
+  constructor(id,ex,x=0,y=0){this.id=id;this.ex=ex;this.k=0;this.g=new THREE.Group();this.spin=new THREE.Group();this.spin.position.set(x,y,0);this.g.add(this.spin);watch.add(this.g);this.b=new Map();this.meshes=[];GROUPS.push(this)}
+  add(geo,mat){if(!this.b.has(mat))this.b.set(mat,[]);this.b.get(mat).push(geo);return this}
+  sol(s,cap,side,back=cap){for(const q of Array.isArray(s)?s:[s])this.add(q.front,cap).add(q.back,back).add(q.side,side);return this}
+  done(){this.b.forEach((gs,mat)=>this.mesh(merge(gs),mat));this.b.clear();return this}
+  mesh(geo,mat,parent=this.spin){const key=M[mat]; const m=new THREE.Mesh(geo,this.mat(mat)); m.castShadow=mat!=='glass';m.receiveShadow=mat!=='glass';m.userData.part=this;m.userData.glass=mat==='glass';
+    if(mat==='glass')m.renderOrder=10; parent.add(m);this.meshes.push(m);return m}
+  mat(name){this.mats=this.mats||{};if(!this.mats[name]){const c=M[name].clone();c.envMap=envTex;c.userData={env:M[name].userData.env,name,em:c.emissive.clone(),ei:c.emissiveIntensity};this.mats[name]=c}return this.mats[name]}
+}
+function merge(gs){let n=0;gs=gs.map(g=>g.index?g.toNonIndexed():g);gs.forEach(g=>n+=g.attributes.position.count);
+  const p=new Float32Array(n*3),q=new Float32Array(n*3),u=new Float32Array(n*2);let o=0;
+  for(const g of gs){p.set(g.attributes.position.array,o*3);q.set(g.attributes.normal.array,o*3);u.set(g.attributes.uv.array,o*2);o+=g.attributes.position.count}
+  const r=new THREE.BufferGeometry();r.setAttribute('position',new THREE.BufferAttribute(p,3));r.setAttribute('normal',new THREE.BufferAttribute(q,3));r.setAttribute('uv',new THREE.BufferAttribute(u,2));return r}
+
+/* 小型标准件 */
+const screwG=(r=.55)=>{const w=r*.17,l=[],a0=Math.asin(w/r);for(let i=0;i<=20;i++){const t=lerp(a0,PI-a0,i/20);l.push([r*cos(t),r*sin(t)])}
+  return[solid(l,[],0,.3,.05),solid(l.map(p=>[-p[0],-p[1]]),[],0,.3,.05)]};
+const SCREW=screwG();
+function screw(P,x,y,z,r=.55,flip=false){const a=rnd()*PI,s=r/.55;
+  const M4=g=>{const h=g.clone();h.rotateZ(a).scale(s,s,1);if(flip)h.rotateX(PI);return h.translate(x,y,z)};
+  for(const q of SCREW)P.add(M4(q.front),'blued').add(M4(q.side),'blued');
+  P.add(M4(cyl(.5,-.02,.1,.01,24)),'blued')}
+let jewelCount=0;
+function jewel(P,x,y,z,r=.62,flip=false,hollow=.13){jewelCount++;
+  const t=g=>{if(flip)g.rotateX(PI);return g.translate(x,y,z)};
+  P.add(t(lathe([[r,-.12],[r+.26,-.12],[r+.26,.05],[r+.2,.09],[r+.05,.07],[r,.0]],40,true)),'gold');
+  const R=[[r,-.12],[r,.02],[r*.86,.075],[r*.6,.085],[r*.42,.03],[hollow,-.03],[hollow,-.12]];P.add(t(lathe(R,40,false,.9)),'ruby');}
+const arbor=(P,z0,z1,r=.22)=>P.add(lathe([[0,z0],[.09,z0],[.11,z0+.35],[r,z0+.4],[r,z1-.4],[.11,z1-.35],[.09,z1],[0,z1]],24),'steel');
+
+/* ───────────── 机芯布局(单位 mm)───────────── */
+const G={barrel:{N:84,m:.15},cp:12,center:{N:80,m:.12},tp:10,third:{N:75,m:.105},fp:10,fourth:{N:70,m:.1},ep:7};
+const add=(p,deg,d)=>[p[0]+d*cos(deg*D2R),p[1]+d*sin(deg*D2R)];
+const O=[0,0], Bp=add(O,62,G.barrel.m*(84+12)/2);
+const F4=[-9,0], d1=G.center.m*45, d2=G.third.m*42.5, ta=(d1*d1-d2*d2+81)/18, T3=[-ta,sqrt(d1*d1-ta*ta)];
+const Es=add(F4,-45,G.fourth.m*(77)/2), Bal=[0,-8];
+const eDir=atan2(Bal[1]-Es[1],Bal[0]-Es[0]), eL=hypot(Bal[0]-Es[0],Bal[1]-Es[1]);
+const RE=3.15, PD=1.1547*RE, Pl=[Es[0]+PD*cos(eDir),Es[1]+PD*sin(eDir)], LL=eL-PD;
+const cockF=pol(-48,11.6);
+
+/* 主夹板 */
+{
+  const P=new Part('plate',-17);
+  const feet=[118,12,180,-20,212].map(a=>pol(a,14.7));
+  const f=sSub(sU(1.1,sRing(0,0,14.75,1.2),sCirc(...O,1.7),sCirc(...T3,1.25),sCirc(...F4,1.25),sCirc(...Es,1.15),sCirc(...Pl,1.05),sCirc(...Bal,1.75),
+    sRing(...Bp,3.5,.55),sArm(add(Bp,95,3.5),add(Bp,95,5),pol(75,14.4),.7,1.1),sArm(add(Bp,0,3.5),pol(28,11),pol(18,14.4),.7,1.1),
+    sArm(add(Bp,205,3.5),[-.6,3],O,.6,.8),sArm(O,[-3,.2],T3,.7,.7),sArm(T3,[-7.2,1.8],F4,.6,.6),sLine(F4,pol(180,14.4),.7,1.1),
+    sArm(T3,[-6,8],pol(128,14.4),.6,1.1),sLine(F4,Es,.55),sLine(Es,Pl,.5),sArm(Pl,[-3,-7.6],Bal,.5,.7),sArm(Es,[-9,-5.6],pol(212,14.4),.6,1),
+    sArm(Bal,[-.6,-11],pol(-98,14.4),.8,1.2),sArm(Bal,[3.6,-8],cockF,.7,1),sArm(O,[5,-1.2],pol(-14,14.4),.8,1.2),sLine(cockF,pol(-48,14.4),1.5,1.5)),
+    ...[45,90,150,235,300,335].map(a=>sCirc(...pol(a,14.8),.45)));
+  P.sol(sdfSolid(f,-3,-2.3,.11),'plate','angle','bridge');
+  // 立柱
+  for(const p of feet)P.add(lathe([[.0,-2.35],[.85,-2.35],[.85,-2.1],[.62,-1.9],[.62,.95],[.85,1.1],[.85,1.22],[0,1.22]],32).translate(p[0],p[1],0),'steel');
+  P.add(cyl(.95,-2.35,2.62,.05).translate(cockF[0],cockF[1],0),'steel');
+  P.add(cyl(.6,-2.35,.86,.05).translate(...pol(212,13.2),0),'steel');
+  for(const a of[60,105,165,195,255,285,320,350])screw(P,...pol(a,14.75),-3,.5,true);
+  P.done();
+}
+/* 发条盒 */
+const barrel=new Part('barrel',6,...Bp);
+{
+  barrel.sol(solid(gearLoop(84,.15),[circle(0,0,5.0,96)],.18,.5,.03),'brass','brassEdge');
+  barrel.add(lathe([[1.2,-1.5],[5.2,-1.5],[5.32,-1.4],[5.32,.2],[5.0,.2],[5.0,-1.32],[1.2,-1.32]],96,true),'brassEdge');
+  barrel.sol(solid(circle(0,0,1.6),[circle(0,0,.7)],-1.34,-1.2,.02),'brass','brassEdge').done();
+}
+const mainspring=new Part('mainspring',12.5,...Bp);
+mainspring.add(lathe([[0,-2.2],[.5,-2.2],[.5,-1.6],[1.05,-1.5],[1.05,.45],[.95,.55],[.5,.6],[.5,1.1],[0,1.1]],40),'steel');
+mainspring.sol(solid([[-.42,-.42],[.42,-.42],[.42,.42],[-.42,.42]],[],1.1,1.95,.05),'steel','steel').done();
+/* 走时轮系 */
+function wheel(id,ex,pos,N,m,z,spokes,pin,o={}){
+  const P=new Part(id,ex,...pos),r=N*m/2;
+  P.sol(solid(gearLoop(N,m),windows(spokes,r*.27,r-m*2.6-.12,o.w||.42),z,z+.2,.028),'brass','brassEdge');
+  P.sol(solid(circle(0,0,r*.2,40),[],z-.08,z+.3,.05),'steelBrush','steel');
+  if(pin)P.sol(solid(gearLoop(pin[0],pin[1]),[],pin[2],pin[3],.02),'steel','steel');
+  arbor(P,o.a0??-2.6,o.a1??1.6);return P;
+}
+const center=wheel('center',-9,O,80,.12,-2.05,5,[12,.15,.02,.66],{a0:-2.7,a1:2.0}).done();
+const third=wheel('third',-4,T3,75,.105,-1.2,5,[10,.12,-2.15,-1.7]).done();
+const fourth=wheel('fourth',1,F4,70,.1,-.2,4,[10,.105,-1.35,-.85],{a1:2.6}).done();
+/* 擒纵轮:15 个杆式齿 */
+const escape=new Part('escape',8,...Es);
+{
+  const l=[],p=TAU/15,R=RE;for(let i=0;i<15;i++)for(const[r,a]of[[.79,-.40],[.79,-.16],[.86,-.10],[.985,-.075],[1,-.055],[1.035,.075],[1.0,.085],[.9,.02],[.82,.10],[.79,.20]]){const t=(i+a-.075)*p;l.push([R*r*cos(t),R*r*sin(t)])}
+  escape.sol(solid(l,windows(4,R*.24,R*.68,.4,.3),.34,.6,.03),'steelBrush','steel');
+  escape.sol(solid(circle(0,0,.6,32),[],.26,.7,.05),'gold','gold');
+  escape.sol(solid(gearLoop(7,.1),[],-.45,.2,.015),'steel','steel');arbor(escape,-2.6,1.05,.17);escape.done();
+}
+/* 擒纵叉:局部坐标 +X 指向摆轮 */
+const pallet=new Part('pallet',13,...Pl);
+{
+  const e=[-.2887*RE,-.5*RE],x=[-.2887*RE,.5*RE],end=LL-.62;
+  const f=sSub(sU(.5,sCirc(0,0,.5),sArm([0,0],[-.05,-1],[e[0]+.35,e[1]-.1],.3,.42),sArm([0,0],[-.05,1],[x[0]+.35,x[1]+.1],.3,.42),sLine([0,0],[end-.5,0],.26,.17),sCirc(end-.25,0,.42)),
+    (px,py)=>max(abs(py)-.17,end-.28-px));
+  pallet.sol(sdfSolid(f,.38,.62,.04,[-2.2,5,-2.6,2.6],.06),'steelBrush','steel');
+  for(const[q,s]of[[e,-1],[x,1]]){const a=s*(PI/6)+0,g=solid([[-.52,-.17],[.52,-.17],[.52,.17],[-.36,.17]].map(p=>[p[0],p[1]*s]),[],.33,.68,.03);
+    pallet.sol(TS(g,q[0]+.3,q[1],0,s*-.52),'ruby','ruby');jewelCount++}
+  arbor(pallet,-2.6,1.05,.15);pallet.done();
+}
+/* 摆轮 */
+const balance=new Part('balance',23,...Bal);
+{
+  const R=4.75;
+  balance.sol(solid(circle(0,0,R,140),windows(2,.85,R-.62,.62,PI/2),1.32,1.78,.07),'brass','brassEdge');
+  for(let i=0;i<16;i++){const a=(i+.5)/16*TAU;const s=lathe([[0,0],[.13,0],[.13,.12],[.25,.14],[.25,.4],[.2,.45],[0,.45]],16).rotateY(PI/2).translate(R-.03,0,1.55).rotateZ(a);balance.add(s,i%4?'gold':'blued')}
+  balance.add(lathe([[0,-2.55],[.08,-2.55],[.1,-2.2],[.24,-2.1],[.24,.55],[.62,.6],[.62,.75],[.24,.8],[.24,1.1],[.75,1.2],[.75,1.9],[.45,2.0],[.45,2.3],[.1,2.4],[.08,2.85],[0,2.85]],36),'steel');
+  // 圆盘钉(宝石)位于 -擒纵方向
+  const a=eDir+PI;balance.add(cyl(.12,.2,.66,.02,16).translate(.5*cos(a),.5*sin(a),0),'ruby');jewelCount++;
+  balance.done();
+}
+const hairspring=new Part('hairspring',29,...Bal);
+/* 摆轮夹板 */
+{
+  const P=new Part('cock',35);
+  const f=sU(1.3,sCirc(...Bal,1.45),sArm(Bal,[3.9,-6.7],cockF,.8,1.25),sCirc(...cockF,1.45));
+  P.sol(sdfSolid(sSub(f,sArm([2,-7.35],[3.9,-6.95],[5.6,-7.7],.24,.42,6)),2.62,3.2,.12,[-3,11,-12,-3],.09),'bridge','angle');
+  screw(P,cockF[0]+.35,cockF[1]-.5,3.2,.6);screw(P,cockF[0]-.55,cockF[1]+.75,3.2,.36);
+  jewel(P,...Bal,3.24,.5);
+  // Incabloc 竖琴弹簧
+  const ly=[sRing(0,0,.72,.06)];for(let k=0;k<3;k++){const a=k*TAU/3+.5;ly.push(sArm([.72*cos(a-.5),.72*sin(a-.5)],[.1*cos(a),.1*sin(a)],[.72*cos(a+.5),.72*sin(a+.5)],.055,.055,8))}
+  for(const s of sdfSolid(sU(.05,...ly),3.33,3.41,.02,[-1,1,-1,1],.03))P.sol(TS(s,...Bal),'gold','gold');
+  jewelCount++; // 托钻(位于通孔宝石之上)
+  P.add(cyl(.2,3.2,3.31,.03,20).translate(...Bal,0),'ruby');
+  // 鹅颈微调
+  const cv=new THREE.CatmullRomCurve3([[3.1,-9.7],[1.9,-10.2],[1.1,-9.6],[1.35,-8.95],[2.15,-9.0],[2.9,-9.45]].map(p=>new THREE.Vector3(p[0]+2.4,p[1]+.55,3.05)));
+  const tg=new THREE.TubeGeometry(cv,60,.11,10);P.add(tg,'steel');
+  P.sol(sdfSolid(sU(.3,sRing(...Bal,1.15,.1),sArm(add(Bal,-20,1.2),add(Bal,-24,2.2),add(Bal,-22,3.5),.17,.09)),3.22,3.34,.03,[-2,5,-11,-5],.06),'steelBrush','steel');
+  // 游丝外桩
+  P.add(cyl(.2,1.85,2.7,.03,20).translate(...add(Bal,0,3.1),0),'steel');
+  P.done();
+}
+/* 擒纵夹板 */
+{
+  const P=new Part('escbridge',17.5),ft=pol(212,13.2);
+  const f=sU(.9,sCirc(...Es,.95),sCirc(...Pl,.85),sLine(Es,Pl,.42),sArm(Es,[-9.2,-5.2],ft,.55,.9),sCirc(...ft,1));
+  P.sol(sdfSolid(f,.86,1.16,.08,[-14,0,-10,0],.09),'bridge','angle');screw(P,...ft,1.16,.5);P.done();
+}
+/* 发条盒夹板 + 轮系夹板 */
+{
+  const P=new Part('bbridge',24);
+  const a=pol(118,14.7),b=pol(12,14.7);
+  const f=sU(1.2,sSub(sCirc(...Bp,1.55),sCirc(...Bp,.75)),sArm(a,[-2.6,8.6],add(Bp,200,1.3),1.15,.62),sArm(add(Bp,-35,1.3),[9,2.6],b,.62,1.15),sArm(add(Bp,80,1.4),[5.4,11],pol(66,13.4),.55,.7),sCirc(...a,1.2),sCirc(...b,1.2));
+  P.sol(sdfSolid(sSub(f,sArm([-5.4,11.4],[-3.1,8.9],[-.2,7.2],.38,.2,8),sArm([12.4,2.9],[9.6,3.1],[6.2,4.9],.38,.2,8)),1.22,1.82,.13),'bridge','angle');
+  screw(P,...a,1.82);screw(P,...b,1.82);
+  P.add(lathe([[.5,1.3],[.75,1.3],[.75,1.86],[.95,1.86],[.95,1.95],[.5,1.95]],40,true).translate(...Bp,0),'gold');P.done();
+}
+{
+  const P=new Part('tbridge',19);
+  const a=pol(180,14.7),b=pol(-20,14.7);
+  const f=sU(1.1,sCirc(...O,1.55),sCirc(...T3,1.2),sCirc(...F4,1.2),sArm(O,[-2.6,2.6],T3,.62,.55),sArm(T3,[-7.6,2.4],F4,.55,.55),sArm(F4,[-11.8,-1],a,.6,1.1),sCirc(...a,1.2),sArm(O,[5.5,-5.8],b,.7,1.15),sCirc(...b,1.2));
+  P.sol(sdfSolid(sSub(f,sArm([2.6,-2.3],[6.2,-5],[11.6,-4.9],.16,.36,8)),1.22,1.82,.13),'bridge','angle');
+  screw(P,...a,1.82);screw(P,...b,1.82);screw(P,...add(O,-100,1.12),1.82,.25);P.done();
+}
+/* 红宝石轴承 */
+{
+  const P=new Part('jewels',30);
+  jewel(P,...O,1.86,.62,false,.3);jewel(P,...T3,1.86,.5);jewel(P,...F4,1.86,.5,false,.2);jewel(P,...Es,1.2,.4);jewel(P,...Pl,1.2,.36);P.done();
+  const Q=new Part('jewels',-21.5);
+  jewel(Q,...O,-3.04,.62,true);jewel(Q,...T3,-3.04,.5,true);jewel(Q,...F4,-3.04,.5,true);jewel(Q,...Es,-3.04,.4,true);jewel(Q,...Pl,-3.04,.36,true);jewel(Q,...Bal,-3.04,.55,true);
+  Q.add(cyl(.2,0,.1,.03,20).rotateX(PI).translate(...Bal,-3.02),'ruby');jewelCount++;Q.done();
+}
+/* 上链机构(背面) */
+const ratchet=new Part('winding',-27,...Bp), cwPos=add(Bp,-50,.07*76), crownWheel=new Part('winding',-27,...cwPos), clickP=new Part('winding',-27);
+ratchet.sol(solid(gearLoop(48,.14,.09),windows(6,1.1,2.55,.5),-3.62,-3.32,.05),'steelBrush','steel');
+for(const q of SCREW){const h=T(q.front,0,0,0,0,1.5).rotateX(PI).translate(0,0,-3.55),k=T(q.side,0,0,0,0,1.5).rotateX(PI).translate(0,0,-3.55);ratchet.add(h,'blued').add(k,'blued')}
+ratchet.add(cyl(.95,-3.66,-3.1,.05),'steel').done();
+crownWheel.sol(solid(gearLoop(28,.14),windows(4,.75,1.35,.4),-3.62,-3.32,.05),'steelBrush','steel');crownWheel.add(cyl(.6,-3.75,-3.1,.05),'blued').done();
+{
+  const c=add(Bp,150,4.35);
+  const f=sU(.5,sCirc(...c,.6),sLine(c,add(Bp,132,3.62),.42,.1));clickP.sol(sdfSolid(f,-3.6,-3.32,.05,[-4,4,4,13],.07),'steelBrush','steel');
+  const g=sArm(add(Bp,158,4.9),add(Bp,185,6.6),add(Bp,205,4.6),.13,.13);clickP.sol(sdfSolid(g,-3.5,-3.35,.03,[-6,4,0,13],.06),'steel','steel');screw(clickP,...c,-3.6,.36,true);clickP.done();
+}
+/* 走针轮系 */
+const Mw=add(O,-29,2.4),S1=add(Mw,-6,2.96),S2=add(S1,42,2.2);
+const cannon=new Part('motion',39),hourW=new Part('motion',39),minW=new Part('motion',39,...Mw),set1=new Part('motion',39,...S1),set2=new Part('motion',39,...S2);
+cannon.sol(solid(gearLoop(12,.1),[],2.0,2.4,.02),'steel','steel');cannon.add(cyl(.3,1.9,4.3,.04,24),'steel').done();
+minW.sol(solid(gearLoop(36,.1),windows(4,.5,1.4,.3),2.05,2.22,.02),'brass','brassEdge').sol(solid(gearLoop(10,.096),[],2.2,2.72,.015),'steel','steel');minW.add(cyl(.18,1.7,2.85,.03,20),'steel').done();
+hourW.sol(solid(gearLoop(40,.096),windows(5,.7,1.5,.28),2.52,2.7,.02),'brass','brassEdge');hourW.add(lathe([[.36,2.45],[.6,2.45],[.6,3.62],[.36,3.62]],32,true),'brassEdge').done();
+for(const[p,N]of[[set1,23],[set2,21]]){p.sol(solid(gearLoop(N,.1),windows(3,.35,N*.05-.35,.26),2.05,2.22,.02),'steelBrush','steel');p.add(cyl(.32,1.8,2.36,.04,24),'blued').done()}
+/* 印刷/雕刻贴图 */
+function ink(size,draw,world,back=false){
+  const c=document.createElement('canvas');c.width=c.height=size;const x=c.getContext('2d');x.translate(size/2,size/2);x.scale(size/world,-size/world);draw(x);
+  const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=8;
+  const g=new THREE.PlaneGeometry(world,world);if(back){g.rotateY(PI)}
+  const m=new THREE.MeshStandardMaterial({map:t,transparent:true,roughness:.5,metalness:.3,envMap:envTex,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1});
+  const o=new THREE.Mesh(g,m);o.receiveShadow=true;o.renderOrder=2;return o}
+function arcText(x,s,r,deg,size,spc=1.15,inward=false){x.font=`500 ${size*10}px "Avenir Next","Helvetica Neue",Arial,sans-serif`;x.textAlign='center';x.textBaseline='middle';
+  const w=[...s].map(c=>x.measureText(c).width/10*spc),tot=w.reduce((a,b)=>a+b,0);let a=deg*D2R+(inward?-1:1)*tot/2/r;
+  [...s].forEach((c,i)=>{const h=w[i]/2/r*(inward?1:-1);a+=h;x.save();x.translate(r*cos(a),r*sin(a));x.rotate(a+(inward?PI/2:-PI/2));x.scale(.1,-.1);x.fillText(c,0,0);x.restore();a+=h})}
+/* 表盘环 */
+const dial=new Part('dial',44);
+{
+  dial.sol(solid(circle(0,0,16.95,200),[circle(0,0,13.4,180)],2.72,3.0,.06),'dial','angle');
+  dial.add(lathe([[16.75,3.0],[17.0,3.0],[17.25,4.55],[17.0,4.55]],160,true),'steelBrush');
+  for(let h=0;h<12;h++){const a=PI/2-h*PI/6,hs=h===0?[-.52,.52]:[0];
+    for(const o of hs){const w=h===0?.36:h%3===0?.5:.4,r0=13.75,r1=15.75,rect=(w,e)=>[[r0+e,-w],[r1-e,-w],[r1-e,w],[r0+e,w]];
+      dial.sol(TS(solid(rect(w,0),[],2.98,3.42,.12),0,0,0,0),'steel','steel');
+      const last=[...dial.b.get('steel')];/* 旋转并定位刚加入的三个面 */
+      for(const g of last.slice(-3))g.translate(0,o,0).rotateZ(a);
+      const s=solid(rect(w-.17,.2),[],3.38,3.47,.03);for(const g of[s.front,s.side])dial.add(g.translate(0,o,0).rotateZ(a),'lume')}}
+  // 小秒盘 / 动力储存盘
+  const PRp=[8.6,-3.6];
+  dial.sol(solid(circle(F4[0],F4[1],3.1,90),[circle(F4[0],F4[1],2.35,80)],2.1,2.35,.07),'dial','angle');
+  const sec=[];for(let i=0;i<=50;i++){const t=lerp(-20,200,i/50);sec.push(add(PRp,t,2.75))}for(let i=50;i>=0;i--){const t=lerp(-20,200,i/50);sec.push(add(PRp,t,2.0))}
+  dial.sol(solid(sec,[],2.1,2.35,.07),'dial','angle');dial.add(cyl(.34,1.75,2.45,.05).translate(...PRp,0),'steel');
+  dial.sol(sdfSolid(sU(.3,sCirc(...PRp,.5),sLine(PRp,add(PRp,90,2.2),.15,.15)),1.95,2.12,.04,[5,13,-7,1],.09),'dial','angle');
+  // 小秒盘支架
+  for(const an of[90,180,270])dial.sol(solid([[-.22,0],[.22,0],[.22,1.6],[-.22,1.6]].map(p=>{const a=(an-90)*D2R,y=p[1]+3,x=p[0];return[F4[0]+x*cos(a)-y*sin(a),F4[1]+x*sin(a)+y*cos(a)]}),[],2.15,2.3,.03),'dial','angle');
+  dial.done();
+  const m=ink(2048,x=>{x.strokeStyle='#e9e4da';x.fillStyle='#e9e4da';
+    for(let i=0;i<300;i++){const a=i/300*TAU,M5=i%25===0,m1=i%5===0;x.lineWidth=M5?.12:m1?.07:.035;x.globalAlpha=m1?1:.55;x.beginPath();const r0=m1?16.02:16.25,r1=16.62;x.moveTo(r0*cos(a),r0*sin(a));x.lineTo(r1*cos(a),r1*sin(a));x.stroke()}
+    x.globalAlpha=.9;arcText(x,'NOCTURNE',14.6,75,.72,1.3);arcText(x,'17 RUBIS',14.6,-75,.5,1.25,true);arcText(x,'CAL. N-01',14.6,-105,.5,1.25,true)},34);
+  m.position.z=3.004;dial.spin.add(m);
+  const n=ink(512,x=>{x.strokeStyle='#ece7de';x.fillStyle='#ece7de';for(let i=0;i<60;i++){const a=i/60*TAU;x.lineWidth=i%5?.035:.08;x.beginPath();x.moveTo((i%5?2.72:2.55)*cos(a),(i%5?2.72:2.55)*sin(a));x.lineTo(2.95*cos(a),2.95*sin(a));x.stroke()}},6.4);
+  n.position.set(...F4,2.355);dial.spin.add(n);
+  const q=ink(512,x=>{for(let i=0;i<=16;i++){const a=(200-i/16*220)*D2R;x.strokeStyle=i<4?'#e0563f':'#ece7de';x.lineWidth=i%4?.045:.1;x.beginPath();x.moveTo((i%4?2.35:2.15)*cos(a),(i%4?2.35:2.15)*sin(a));x.lineTo(2.62*cos(a),2.62*sin(a));x.stroke()}},6.4);
+  q.position.set(...PRp,2.355);dial.spin.add(q);
+  G.pr=PRp;
+}
+/* 指针 */
+const hourH=new Part('hands',50),minH=new Part('hands',50),secH=new Part('hands',50,...F4),prH=new Part('hands',50,...G.pr);
+function hand(P,L,w0,w1,z,rh){
+  const k=L*.66,o=[[-w0,.4],[w0,.4],[w1,k],[.05,L],[-.05,L],[-w1,k]],W=y=>lerp(w0,w1,clamp((y-.4)/(k-.4)))-.17;
+  const s0=L*.42,h1=[[-W(1.4),1.4],[W(1.4),1.4],[W(s0),s0],[-W(s0),s0]],a=s0+.35,h2=[[-W(a),a],[W(a),a],[w1-.18,k-.05],[.0,L-.95],[-w1+.18,k-.05]];
+  P.sol(solid(o,[h1,h2],z,z+.2,.075),'steel','steel');
+  const l=solid(h2,[],z+.03,z+.15,.01);P.add(l.front,'lume').add(l.back,'lume');
+  P.add(lathe([[.3,z-.02],[rh,z-.02],[rh,z+.2],[rh-.1,z+.28],[.3,z+.28]],48,true),'steel');P.done()}
+hand(hourH,8.9,.42,.86,3.5,.98);hand(minH,13.6,.36,.72,3.95,.8);
+minH.add(cyl(.42,4.0,4.42,.1,32),'gold').done();
+secH.sol(solid([[-.13,-1.1],[.13,-1.1],[.07,0],[.03,2.75],[-.03,2.75],[-.07,0]],[],2.55,2.64,.02),'blued','blued').add(cyl(.32,2.5,2.75,.05,28),'blued').done();
+prH.sol(solid([[-.12,-.5],[.12,-.5],[.03,2.3],[-.03,2.3]],[],2.5,2.58,.02),'blued','blued').add(cyl(.28,2.45,2.68,.05,28),'blued').done();
+/* 表圈与表镜 */
+{
+  const P=new Part('bezel',57);
+  P.add(lathe([[17.0,3.12],[19.75,3.12],[19.85,3.3]],200),'casePolish').add(lathe([[19.85,3.3],[19.5,4.05]],200),'casePolish')
+   .add(lathe([[19.5,4.05],[18.75,4.75]],200),'caseBrush').add(lathe([[18.75,4.75],[18.4,5.02],[18.05,5.0],[17.85,4.8],[17.5,4.6],[17.3,4.5],[17.0,3.12]],200),'casePolish').done();
+  const Q=new Part('crystal',65),p=[];
+  for(let i=0;i<=10;i++){const r=17.6*(1-i/10);p.push([r,5.85-.75*(r/17.6)**2])}
+  Q.add(lathe([[17.75,4.6],[17.8,4.95],...p],160,false,.7),'glass');
+  Q.add(lathe([[0,4.72],[17.6,4.6],[17.75,4.6]],160),'glass');Q.done();
+}
+/* 表壳、表耳、表冠 */
+{
+  const P=new Part('case',-36);
+  P.add(lathe([[19.9,-3.15],[20.28,-1.6],[20.35,0],[20.28,1.4],[20.05,2.65]],220,false,1),'caseBrush')
+   .add(lathe([[20.05,2.65],[19.75,3.08],[17.1,3.08],[17.1,-3.5],[19.5,-3.5],[19.9,-3.15]],220),'casePolish');
+  const prof=[[14.4,3.0],[17.4,3.0],[19.6,2.65],[21.7,1.75],[23.3,.2],[24.3,-1.9],[24.75,-4.3],[24.55,-4.75],[23.6,-4.75],[22.4,-3.9],[21,-3.35],[14.4,-3.35]];
+  const cv=new THREE.CatmullRomCurve3(prof.slice(1,8).map(p=>new THREE.Vector3(p[0],p[1],0))).getPoints(40).map(p=>[p.x,p.y]);
+  const lug=solid([prof[0],...cv,...prof.slice(8)],[],0,2.7,.32,.5);
+  const mb=new THREE.Matrix4().makeBasis(new THREE.Vector3(0,1,0),new THREE.Vector3(0,0,1),new THREE.Vector3(1,0,0));
+  for(const x of[10.35,-13.05])for(const f of[0,PI])for(const[k,mat]of[['front','caseBrush'],['back','caseBrush'],['side','casePolish']])
+    P.add(lug[k].clone().applyMatrix4(mb).translate(x,0,0).rotateZ(f),mat);
+  for(const s of[1,-1])P.add(cyl(.55,-10.6,10.6,.05,20).rotateY(PI/2).translate(0,s*22,-1.9),'steel');
+  P.add(lathe([[1.6,19.6],[2.1,19.6],[2.1,20.6],[1.6,20.6]],40,true).rotateY(PI/2),'casePolish');
+  P.done();
+}
+const crown=new Part('crown',-36);
+crown.spin.rotation.order='YXZ';
+{
+  const l=[],n=30;for(let i=0;i<n;i++)for(const[a,r]of[[0,2.62],[.18,2.72],[.5,2.72],[.68,2.62],[.84,2.45]])l.push([r*cos((i+a)/n*TAU),r*sin((i+a)/n*TAU)]);
+  const X=g=>g.rotateY(PI/2),s=solid(l,[],20.8,23.7,.16);
+  crown.add(X(s.front),'casePolish').add(X(s.back),'casePolish').add(X(s.side),'casePolish');
+  crown.add(X(lathe([[2.35,23.6],[2.2,23.95],[1.75,24.1],[0,24.1]],64)),'caseBrush').add(X(lathe([[1.5,24.05],[1.5,24.22],[1.3,24.26],[1.3,24.05]],48)),'casePolish');
+  crown.add(X(cyl(.5,9.4,21,.05,24)),'steel');
+  const pin=(N,z0,z1)=>{const q=solid(gearLoop(N,.16),[],z0,z1,.05);for(const g of[q.front,q.back,q.side])crown.add(X(g),'steel')};
+  pin(16,10.0,10.9);pin(14,11.6,12.5);crown.add(X(cyl(.8,10.85,11.5,.05,28)),'steel');crown.done();
+}
+/* 底盖 */
+{
+  const P=new Part('caseback',-48);
+  P.add(lathe([[16.2,-4.75],[18.6,-4.7],[19.4,-4.2],[19.5,-3.55],[16.4,-3.55],[16.2,-3.75]],200,true),'casePolish');
+  for(let i=0;i<6;i++)screw(P,...pol(i*60+30,18.0),-4.66,.42,true);
+  P.add(lathe([[0,-4.62],[16.25,-4.62],[16.25,-4.3]],140),'glass').done();
+  const m=ink(2048,x=>{x.fillStyle='#2a1a12';arcText(x,'NOCTURNE   ·   CALIBRE N-01   ·   18 000 A/H',17.1,90,.8,1.25);arcText(x,'SAPPHIRE CRYSTAL   ·   50 M   ·   17 RUBIS',17.1,-90,.8,1.25,true)},37,true);
+  m.position.z=-4.77;P.spin.add(m);
+}
+/* 表带 */
+const strap=[1,-1].map(s=>{
+  const P=new Part('strap',-36);P.dir=s;
+  const n=70,len=66,ring=26,pos=[],uv=[],idx=[],path=[];let y=21.4,z=-1.75,L=0;
+  for(let i=0;i<=n;i++){const t=i/n,a=-lerp(.28,1.75,smooth(0,.62,t)*.86+t*.14);path.push([y,z,a,t]);y+=cos(a)*len/n;z+=sin(a)*len/n}
+  for(const[y,z,a,t]of path){let w=lerp(10,8.1,smooth(0,.7,t)),h=lerp(1.75,1.05,smooth(0,.45,t));const e=clamp((1-t)*len/7);w*=sqrt(max(.0009,1-(1-e)*(1-e)));if(t<.02)h*=.8;
+    for(let k=0;k<ring;k++){const q=k/ring*TAU,cx=sign(cos(q))*abs(cos(q))**.32*w,cy=sign(sin(q))*abs(sin(q))**.6*h*(1);
+      pos.push(cx,y-sin(a)*cy,z+cos(a)*cy);uv.push(cx,t*len)}}
+  for(let i=0;i<n;i++)for(let k=0;k<ring;k++){const a=i*ring+k,b=i*ring+(k+1)%ring,c=a+ring,d=b+ring;idx.push(a,b,d,a,d,c)}
+  for(let k=1;k<ring-1;k++)idx.push(0,k+1,k);
+  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));g.setIndex(idx);g.computeVertexNormals();
+  P.add(g,'leather');
+  const st=new THREE.CapsuleGeometry(.14,.75,3,8);
+  for(let d=3;d<58;d+=1.55){const i=min(n-1,floor(d/len*n)),[y,z,a,t]=path[i],w=lerp(10,8.1,smooth(0,.7,t))-1.15,h=lerp(1.75,1.05,smooth(0,.45,t))*.97;
+    for(const x of[-w,w])P.add(st.clone().rotateX(a).translate(x,y-sin(a)*h*.93,z+cos(a)*h*.93),'stitch')}
+  if(s<0)for(const l of P.b.values())l.forEach(q=>q.rotateZ(PI));
+  return P.done();
+});
+if(jewelCount!==17)console.warn('jewel count',jewelCount);
+
+/* ───────────── 动态弹簧:矩形截面螺旋带 ───────────── */
+function ribbon(P,mat,n,z0,z1,th,fn){
+  const V=(n+1)*8,pos=new Float32Array(V*3),nor=new Float32Array(V*3),idx=[];
+  for(let i=0;i<n;i++)for(let f=0;f<4;f++){const a=i*8+f*2,b=a+1,c=a+8,d=b+8;idx.push(a,c,b,b,c,d)}
+  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(pos,3).setUsage(THREE.DynamicDrawUsage));g.setAttribute('normal',new THREE.BufferAttribute(nor,3).setUsage(THREE.DynamicDrawUsage));g.setAttribute('uv',new THREE.BufferAttribute(new Float32Array(V*2),2));g.setIndex(idx);
+  g.boundingSphere=new THREE.Sphere(new THREE.Vector3(0,0,(z0+z1)/2),5.2);
+  const m=P.mesh(g,mat);P.mats[mat].side=THREE.DoubleSide;
+  const q=[0,0],h=th/2;
+  return(...arg)=>{let px,py;
+    for(let i=0;i<=n;i++){fn(i/n,q,...arg);const x=q[0],y=q[1];let ox,oy;
+      fn(i<n?(i+1)/n:(i-1)/n,q,...arg);ox=q[0]-x;oy=q[1]-y;if(i===n){ox=-ox;oy=-oy}const l=hypot(ox,oy)||1,nx=oy/l,ny=-ox/l;
+      let o=i*24;const w=(a,b,z,c,d,e)=>{pos[o]=a;pos[o+1]=b;pos[o+2]=z;nor[o]=c;nor[o+1]=d;nor[o+2]=e;o+=3};
+      const ax=x+nx*h,ay=y+ny*h,bx=x-nx*h,by=y-ny*h;
+      w(ax,ay,z0,nx,ny,0);w(ax,ay,z1,nx,ny,0);w(ax,ay,z1,0,0,1);w(bx,by,z1,0,0,1);w(bx,by,z1,-nx,-ny,0);w(bx,by,z0,-nx,-ny,0);w(bx,by,z0,0,0,-1);w(ax,ay,z0,0,0,-1)}
+    g.attributes.position.needsUpdate=g.attributes.normal.needsUpdate=true}
+}
+const HT=11*TAU,setHair=ribbon(hairspring,'hair',760,1.98,2.24,.045,(s,o,tw)=>{ // 内端随摆轮转动，外端固定
+  const r=(.55+2.55*s)*(1-.055*tw*sin(PI*s)),a=-(1-s)*HT+tw*(1-s);o[0]=r*cos(a);o[1]=r*sin(a)});
+const setMain=ribbon(mainspring,'spring',900,-1.25,.12,.11,(s,o,p,ang)=>{ // p=1 紧绕条轴,p=0 贴向盒壁
+  const turns=lerp(8,12.5,p),e=lerp(.5,1.75,p),r=1.1+3.82*s**e,a=ang-(1-s)*turns*TAU;o[0]=r*cos(a);o[1]=r*sin(a)});
+
+/* ───────────── 零件说明 ───────────── */
+const info=(id,n,en,d,s,a,r,o={})=>INFO[id]=Object.assign({id,n,en,d,s,a,r},o);
+info('crystal','蓝宝石水晶玻璃','Sapphire crystal','由人造刚玉切割抛光而成的双拱面表镜，莫氏硬度为 9，仅次于钻石。镀膜使反光带有淡淡的冷蓝色。',[['材质','单晶 Al₂O₃'],['折射率','1.77']],[0,0,5.5],17);
+info('bezel','表圈','Bezel','固定表镜并压紧防水垫圈。斜面做环形拉丝，内外沿保留镜面抛光，转动时会看到一圈连续的亮线。',[['外径','39.7 mm'],['工艺','拉丝与镜面交替']],[0,0,4.2],19);
+info('hands','指针','Hands','镂空剑形时针与分针，前段填充夜光涂层。九点位蓝钢小秒针直接装在四轮轴上，四点位指针显示剩余动力。',[['时针','8.9 mm'],['分针','13.6 mm'],['夜光','冷绿色']],[-1,5,3.6],8);
+info('dial','表盘环与时标','Chapter ring','表盘只留下外圈，把中央完全让给机芯。立体时标逐一镶贴，每一格分钟刻度再细分为五，对应每秒五次的摆动。',[['时标','13 枚，填夜光'],['分钟轨','300 格']],[-11,11,3],15);
+info('motion','走针轮系','Motion works','分轮每小时一周，经 12 比 1 减速带动时轮。拨针时，表冠的转动也由这里传到指针。',[['跨轴比','12 : 1'],['分轮 / 过轮','12 / 36 齿'],['过轮轴 / 时轮','10 / 40 齿']],[2.1,-1.2,2.4],3.5);
+info('cock','摆轮夹板','Balance cock','单臂悬挑，托住摆轮上端。中央竖琴形弹簧是避震装置，受撞击时让宝石微微退让，保护细如发丝的轴尖。鹅颈弹簧用于微调快慢。',[['避震','竖琴式弹簧'],['调校','鹅颈微调']],[4,-8,3],4);
+info('jewels','红宝石轴承','Jewel bearings','人造红宝石坚硬光滑，能储油，把轴尖的摩擦和磨损降到很低。17 颗是全钻手动机芯的经典数量:走时轮系 10 颗，摆轮 4 颗，叉瓦 2 颗，圆盘钉 1 颗。',[['总数','17 颗'],['镶嵌','金套筒']],[-5,2,1.9],5);
+info('bbridge','发条盒夹板','Barrel bridge','跨过发条盒，承受主发条的全部扭力。表面饰日内瓦波纹，棱边做 45° 镜面倒角，是镂空机芯最费手工的部分。',[['厚度','0.60 mm'],['饰纹','日内瓦波纹']],[-2.4,9,1.7],6);
+info('tbridge','轮系夹板','Train bridge','一块连续的曲线夹板，同时定位中心轮、三轮和四轮的上轴尖。每一处内凹转角都保持圆润过渡。',[['厚度','0.60 mm'],['承托','3 组轴承']],[6,-4.2,1.7],6);
+info('hairspring','游丝','Hairspring','机芯的调速核心。内端固定在摆轮轴上，外端固定在夹板上，随摆轮一收一放，用弹性恢复力规定每次摆动的时间。',[['圈数','11 圈'],['厚度(模型)','0.045 mm'],['作用','决定振荡周期']],[0,-8,2.1],3);
+info('balance','摆轮','Balance wheel','每秒完成五次半摆，每天 432,000 次。轮缘的螺钉可调整配重与惯量，双臂结构让游丝清晰可见。',[['振频','18,000 次/时'],['摆幅','270°'],['直径','9.5 mm']],[0,-8,1.5],5);
+info('escbridge','擒纵夹板','Escape bridge','支撑擒纵轮与擒纵叉的上轴尖。藏在摆轮下方，厚度只有 0.30 mm。',[['厚度','0.30 mm'],['承托','2 组轴承']],[-9,-5.4,1],4);
+info('pallet','擒纵叉','Pallet fork','在摆轮与擒纵轮之间来回切换。两枚红宝石叉瓦交替锁住并放开轮齿，这就是滴答声的来源。切到慢放可以看清每一步。',[['叉瓦','2 枚红宝石'],['摆角','±6°']],[Pl[0],Pl[1],.5],2.6);
+info('escape','擒纵轮','Escape wheel','15 个杆式齿。每次滴答只前进半个齿距，即 12°，把齿轮系的连续扭力切成均匀的脉冲送给摆轮。',[['齿数','15'],['每次步进','12°'],['周期','6 秒']],[Es[0],Es[1],.5],3.2);
+info('mainspring','主发条','Mainspring','全部能量都储存在这条卷曲的弹簧钢带里。点击「上链」,可以看到它向中心的条轴收紧。',[['满链续航','约 48 小时'],['输出','经发条盒外齿']],[Bp[0],Bp[1],0],4.5);
+info('barrel','发条盒','Mainspring barrel','装载主发条的齿轮鼓，每 7 小时转一周，外缘 84 齿直接推动中心轮轴。',[['外齿','84'],['周期','7 小时']],[Bp[0]+3,Bp[1]+3,.3],6.3);
+info('fourth','四轮（秒轮）','Fourth wheel','每分钟一周，轴端延伸到表盘侧，直接装小秒针。',[['齿数','70,齿轴 10'],['周期','60 秒']],[-9,0,0],3.5);
+info('third','三轮','Third wheel','中心轮与四轮之间的过渡轮，同时纠正旋转方向。',[['齿数','75,齿轴 10'],['周期','7 分 30 秒']],[T3[0],T3[1],-1],3.9);
+info('center','中心轮','Centre wheel','位于机芯正中，每小时一周，是分针的动力来源。',[['齿数','80,齿轴 12'],['周期','60 分钟']],[1,-2.5,-2],4.8);
+info('plate','主夹板','Main plate','整枚机芯的地基。大部分金属已被镂空，只留下连接各轴孔的骨架。正面饰珍珠圆点纹，背面饰日内瓦波纹。',[['直径','31.9 mm'],['厚度','0.70 mm']],[-9,-11,-2.4],15);
+info('winding','上链机构','Winding works','位于机芯背面。表冠经立轮带动大钢轮旋转，卷紧主发条。棘爪只允许单向转动，上链时的咔嗒声就来自这里。',[['大钢轮','48 齿'],['小钢轮','28 齿']],[Bp[0],Bp[1],-3.6],3.6);
+info('crown','表冠与柄轴','Crown & stem','用于上链与拨针。柄轴上可见立轮与离合轮，30 道凹槽方便手指捻动。',[['直径','5.4 mm'],['凹槽','30 道']],[21.5,0,0],3);
+info('case','表壳','Case','中段环形拉丝，表耳以大弧度向下收拢并做镜面倒角。可在左下角切换玫瑰金、精钢和黑色 DLC。',[['直径','40.7 mm'],['耳距','20.7 mm']],[-16,12,1],20);
+info('caseback','透视底盖','Exhibition back','六枚蓝钢螺丝固定，内嵌蓝宝石玻璃。从背面可以直接看到上链机构和主夹板。',[['固定','6 枚螺丝']],[0,17,-4.5],18);
+info('strap','表带','Strap','大方格纹皮革配同色系手缝线，从表耳到末端逐渐收窄变薄。',[['宽度','20 mm 收至 16 mm']],[6,30,-6],10,{nolabel:true});
+const IDS=Object.keys(INFO);
+GROUPS.forEach(p=>{p.info=INFO[p.id];(p.info.parts=p.info.parts||[]).push(p)});
+IDS.forEach(id=>{INFO[id].hot=0;INFO[id].lead=INFO[id].parts[0]});
+
+/* ───────────── 地面反射 / 背景 / 浮尘 ───────────── */
+const bg=new THREE.Mesh(new THREE.PlaneGeometry(2,2),new THREE.ShaderMaterial({depthWrite:false,depthTest:false,uniforms:{a:{value:1.6},c:{value:new THREE.Vector2(.4,.52)},n:{value:0}},
+ vertexShader:'varying vec2 v;void main(){v=uv;gl_Position=vec4(position.xy,1.,1.);}',
+ fragmentShader:`varying vec2 v;uniform float a,n;uniform vec2 c;void main(){vec2 p=(v-c)*vec2(a,1.);
+  float g=exp(-dot(p*vec2(1.,1.25),p*vec2(1.,1.25))*3.2);vec3 k=mix(vec3(.0028,.0028,.0034),vec3(.030,.027,.026),g);
+  k+=vec3(.010,.013,.020)*exp(-dot(p-vec2(.5,.3),p-vec2(.5,.3))*5.);gl_FragColor=vec4(k*mix(1.,.22,n),1.);}`}));
+bg.frustumCulled=false;bg.renderOrder=-10;scene.add(bg);
+const floorM=new Reflector(new THREE.PlaneGeometry(700,420),{textureWidth:768,textureHeight:768,clipBias:.001,multisample:0,shader:{name:'floor',
+ uniforms:{color:{value:null},tDiffuse:{value:null},textureMatrix:{value:null},n:{value:0}},
+ vertexShader:'uniform mat4 textureMatrix;varying vec4 t;varying vec3 w;void main(){t=textureMatrix*vec4(position,1.);w=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+ fragmentShader:`uniform sampler2D tDiffuse;uniform float n;varying vec4 t;varying vec3 w;
+ float h(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}
+ void main(){vec2 u=t.xy/t.w;vec3 c=vec3(0.);float k=h(gl_FragCoord.xy)*6.283;
+  for(int i=0;i<20;i++){float f=float(i),r=sqrt((f+.5)/20.);float a=f*2.39996+k;c+=min(texture2D(tDiffuse,u+vec2(cos(a),sin(a)*1.7)*r*.011).rgb,vec3(3.));}
+  c/=20.;vec2 q=w.xy/vec2(120.,75.);float fade=exp(-dot(q,q));
+  gl_FragColor=vec4(c*.20*fade+vec3(.011,.0095,.0085)*exp(-dot(w.xy/vec2(70.,30.),w.xy/vec2(70.,30.)))*(1.-.85*n),1.);}`}});
+floorM.material.transparent=true;floorM.material.blending=THREE.AdditiveBlending;floorM.material.depthWrite=false;
+floorM.rotation.x=-PI/2;floorM.position.y=-34;floorM.renderOrder=-5;scene.add(floorM);
+const dustG=new THREE.BufferGeometry();{const p=[];for(let i=0;i<45;i++)p.push((rnd()-.5)*170,(rnd()-.4)*90,(rnd()-.5)*110);dustG.setAttribute('position',new THREE.Float32BufferAttribute(p,3))}
+const dust=new THREE.Points(dustG,new THREE.PointsMaterial({color:0xffe6cc,size:.18,transparent:true,opacity:.22,depthWrite:false,blending:THREE.AdditiveBlending}));scene.add(dust);
+const refl=floorM.onBeforeRender;floorM.onBeforeRender=function(...a){bg.visible=dust.visible=false;refl.apply(this,a);bg.visible=dust.visible=true};
+
+/* ───────────── 后期 ───────────── */
+const rt=new THREE.WebGLRenderTarget(4,4,{type:THREE.HalfFloatType,samples:4});
+const composer=new EffectComposer(renderer,rt);
+composer.addPass(new RenderPass(scene,camera));
+const bloom=new UnrealBloomPass(new THREE.Vector2(4,4),.16,.55,1.0);composer.addPass(bloom);
+composer.addPass(new OutputPass());
+const film=new ShaderPass({uniforms:{tDiffuse:{value:null},t:{value:0}},vertexShader:'varying vec2 v;void main(){v=uv;gl_Position=vec4(position,1.);}',
+ fragmentShader:`uniform sampler2D tDiffuse;uniform float t;varying vec2 v;float h(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233))+t)*43758.5453);}
+ void main(){vec2 d=v-.5;float r=dot(d,d);vec3 c=vec3(texture2D(tDiffuse,v-d*r*.0035).r,texture2D(tDiffuse,v).g,texture2D(tDiffuse,v+d*r*.0035).b);
+  c*=1.-.55*smoothstep(.12,.62,r);c+=(h(gl_FragCoord.xy)-.5)*.014;gl_FragColor=vec4(c,1.);}`});composer.addPass(film);
+
+/* ───────────── 交互状态 ───────────── */
+const S={yaw:-.42,pitch:.2,vy:0,vp:0,ty:null,tp:null,zoom:1,zoomT:1,ex:0,exT:0,night:0,nightT:0,labels:false,auto:!reduced,speed:1,sway:0,idle:9,sel:null,hov:null,power:.72,wind:0,windA:0,panel:innerWidth>860,intro:reduced?1:0,off:0,offY:0};
+let W=1,H=1;
+function resize(){W=innerWidth;H=innerHeight;renderer.setPixelRatio(pr);renderer.setSize(W,H,false);composer.setPixelRatio(pr);composer.setSize(W,H);bloom.setSize(W*pr/2,H*pr/2);camera.aspect=W/H;bg.material.uniforms.a.value=W/H}
+addEventListener('resize',resize);
+const press=(e,v)=>e.setAttribute('aria-pressed',v);
+function goto(y,p){S.ty=y+TAU*Math.round((S.yaw-y)/TAU);S.tp=p;S.vy=S.vp=0}
+function touch(){S.idle=0}
+function setExplode(v,view=true){S.exT=v;press($('#bx'),v>.02);$('#bx').textContent=v>.02?'合拢机芯':'爆炸视图';if(view){touch();S.zoomT=1;v>.02?goto(-.86,.26):goto(-.42,.2)}}
+function select(id){S.sel=S.sel===id?null:id;const i=INFO[S.sel];document.body.classList.toggle('sel',!!i);
+  if(i){$('#dn').textContent=i.n;$('#de').textContent=i.en;$('#dd').textContent=i.d;$('#ds').innerHTML=i.s.map(r=>`<dt>${r[0]}</dt><dd>${r[1]}</dd>`).join('');$('#detail').scrollTop=0;
+    touch();if(S.ex<.4&&S.exT<.4){if(['winding','caseback'].includes(i.id))goto(PI-.25,.12);else if(['center','plate'].includes(i.id)||cos(S.yaw)<.2)goto(-.3,.2)}S.zoomT=1}}
+function panel(v){S.panel=v;document.body.classList.toggle('nopanel',!v);$('#ptoggle').textContent=v?'×':'i'}
+function togg(id,k){S[k]=!S[k];press($(id),S[k])}
+
+let drag=null;const ptr=new Map(),mouse=new THREE.Vector2(9,9);let mx=-1,my=-1,moved=0,pinch=0,pickT=0;
+canvas.addEventListener('pointerdown',e=>{canvas.setPointerCapture(e.pointerId);ptr.set(e.pointerId,[e.clientX,e.clientY]);moved=0;S.vy=S.vp=0;S.ty=S.tp=null;touch();
+  if(ptr.size===2){const[a,b]=[...ptr.values()];pinch=hypot(a[0]-b[0],a[1]-b[1])}drag=[e.clientX,e.clientY];canvas.classList.add('drag')});
+canvas.addEventListener('pointermove',e=>{mx=e.clientX;my=e.clientY;if(!ptr.has(e.pointerId))return;ptr.set(e.pointerId,[mx,my]);touch();
+  if(ptr.size===2){const[a,b]=[...ptr.values()],d=hypot(a[0]-b[0],a[1]-b[1]);S.zoomT=clamp(S.zoomT*pinch/d,.3,1.8);pinch=d;moved=99;return}
+  const dx=mx-drag[0],dy=my-drag[1];drag=[mx,my];moved+=abs(dx)+abs(dy);if(moved<4)return;
+  S.vy=dx*.0062;S.vp=dy*.0062;S.yaw+=S.vy;S.pitch=clamp(S.pitch+S.vp,-1.3,1.3)});
+const up=e=>{if(!ptr.delete(e.pointerId))return;canvas.classList.remove('drag');if(ptr.size)drag=[...ptr.values()][0];else if(moved<5&&e.type==='pointerup'){mx=e.clientX;my=e.clientY;const p=pick();if(p){S.hov=p;S.sel=S.sel===p?p:S.sel;if(S.sel!==p)select(p);if(innerWidth>860&&!S.panel)panel(true)}else if(S.sel)select(S.sel)}
+  if(e.pointerType==='touch'){mx=my=-1}};
+canvas.addEventListener('pointerup',up);canvas.addEventListener('pointercancel',up);canvas.addEventListener('pointerleave',()=>{if(!ptr.size)mx=my=-1});
+canvas.addEventListener('wheel',e=>{e.preventDefault();S.zoomT=clamp(S.zoomT*exp(clamp(e.deltaY,-90,90)*.0014),.3,1.8);touch()},{passive:false});
+canvas.addEventListener('dblclick',()=>{S.zoomT=1;if(S.sel)select(S.sel)});
+const ray=new THREE.Raycaster(),solidM=[],glassM=[];GROUPS.forEach(p=>p.meshes.forEach(m=>(m.userData.glass?glassM:solidM).push(m)));
+function pick(){mouse.set(mx/W*2-1,1-my/H*2);ray.setFromCamera(mouse,camera);
+  const cast=l=>ray.intersectObjects(l.filter(m=>m.parent.parent.visible),false)[0];
+  let h=cast(solidM);if(S.ex>.6||!h){const g=cast(glassM);if(g&&(!h||g.distance<h.distance&&S.ex>.6))h=g}
+  return h?h.object.userData.part.id:null}
+
+$('#bx').onclick=()=>setExplode(S.exT>.02?0:1);
+$('#xr').oninput=e=>{const v=e.target.value/100;setExplode(v,S.exT<.02||v<.02)};
+$('#views').onclick=e=>{const v=e.target.dataset.v;if(!v)return;touch();S.zoomT=1;if(S.sel)select(S.sel);S.view=v;if(v==='hero')S.exT>.02?goto(-.86,.26):goto(-.42,.2);if(v==='front')goto(0,.06);if(v==='side')goto(-1.33,.1);if(v==='back')goto(PI-.22,.1)};
+$('#speed').onclick=e=>{const b=e.target.closest('button');if(!b)return;S.speed=+b.dataset.s;[...b.parentNode.children].forEach(c=>press(c,c===b));$('#clockl').textContent=S.speed===1?'与本地时间同步':S.speed<1?'慢放中':'齿轮系 60 倍速'};
+$('#metal').onclick=e=>{const b=e.target.closest('button');if(!b)return;S.metal=b.dataset.m;[...b.parentNode.children].forEach(c=>press(c,c===b))};
+$('#bw').onclick=()=>{S.wind=min(S.wind+1.6,4.8);touch()};
+$('#bl').onclick=()=>{S.nightT=S.nightT?0:1;press($('#bl'),!!S.nightT)};
+$('#bt').onclick=()=>togg('#bt','labels');
+$('#br').onclick=()=>{togg('#br','auto');S.idle=9};
+$('#back').onclick=()=>S.sel&&select(S.sel);
+$('#ptoggle').onclick=()=>panel(!S.panel);
+press($('#br'),S.auto);panel(S.panel);
+let AC=null,sound=false,noise;
+$('#bs').onclick=()=>{sound=!sound;press($('#bs'),sound);if(sound){AC=AC||new (window.AudioContext||window.webkitAudioContext)();AC.resume();if(!noise){noise=AC.createBuffer(1,AC.sampleRate*.05,AC.sampleRate);const d=noise.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=(Math.random()*2-1)*exp(-i/(AC.sampleRate*.0035))}}};
+function tick(odd,v=.22,f0=0){if(!sound||!AC)return;const s=AC.createBufferSource(),f=AC.createBiquadFilter(),g=AC.createGain();s.buffer=noise;f.type='bandpass';f.frequency.value=f0||(odd?4300:3500);f.Q.value=3.5;g.gain.value=v;s.connect(f).connect(g).connect(AC.destination);s.start()}
+addEventListener('keydown',e=>{if(e.ctrlKey||e.metaKey||e.altKey)return;const k=e.key.toLowerCase(),onBtn=/BUTTON|INPUT/.test(document.activeElement?.tagName||'');
+  if(k===' '){if(onBtn)return;e.preventDefault();$('#bx').click()}else if(k==='escape'){S.sel&&select(S.sel)}
+  else if({w:1,l:1,t:1,r:1,s:1,i:1}[k])$({w:'#bw',l:'#bl',t:'#bt',r:'#br',s:'#bs',i:'#ptoggle'}[k]).click();
+  else if(document.activeElement?.tagName!=='INPUT'){const st=.16;if(k==='arrowleft'||k==='arrowright'){goto(0,S.pitch);S.ty=S.yaw+(k==='arrowleft'?-st:st)*2;touch()}else if(k==='arrowup'||k==='arrowdown'){S.ty=S.yaw;S.tp=clamp(S.pitch+(k==='arrowup'?-st:st),-1.3,1.3);touch()}}});
+
+/* 面板列表、标签 */
+$('#ratios').innerHTML=[['发条盒 → 中心轮','84 / 12 = 7'],['中心轮 → 三轮','80 / 10 = 8'],['三轮 → 四轮','75 / 10 = 7.5'],['四轮 → 擒纵轮','70 / 7 = 10']].map(r=>`<dt>${r[0]}</dt><dd>${r[1]}</dd>`).join('');
+const svg=$('#overlay svg');
+for(const id of IDS){const i=INFO[id];
+  const b=document.createElement('button');b.innerHTML=`${i.n}<span>${i.en}</span>`;b.onclick=()=>{S.sel!==id&&select(id)};b.onpointerenter=()=>S.lh=id;b.onpointerleave=()=>S.lh=null;$('#list').append(b);i.btn=b;
+  i.tag=document.createElement('div');i.tag.className='tag';i.tag.textContent=i.n;$('#overlay').append(i.tag);
+  i.gr=document.createElementNS('http://www.w3.org/2000/svg','g');i.gr.innerHTML='<line/><circle r="2.2"/>';svg.append(i.gr);i.ln=i.gr.firstChild;i.ci=i.gr.lastChild;i.lx=i.ly=null;i.w=0}
+const v3=new THREE.Vector3();
+function project(i,dy=0){const p=i.lead;v3.set(i.a[0],i.a[1]+dy,i.a[2]);p.g.localToWorld(v3).project(camera);return[(v3.x*.5+.5)*W,(.5-v3.y*.5)*H]}
+function labels(dt){
+  const all=(S.labels||S.ex>.85&&S.exT>.5&&!S.sel)&&W>860,hot=S.lh||S.hov||S.sel,show=[],right=W-(S.panel&&W>860?370:20);
+  for(const id of IDS){const i=INFO[id],on=(all&&!i.nolabel)||id===hot||id===S.sel;const vis=i.lead.g.visible;
+    i.show=on&&vis;if(i.show)show.push(i);i.tag.classList.toggle('on',i.show);i.gr.classList.toggle('on',i.show);const h=id===hot;i.tag.classList.toggle('hot',h);i.gr.classList.toggle('hot',h);i.btn.classList.toggle('hot',h);if(!i.show)i.lx=null;else if(!i.w)i.w=i.tag.offsetWidth}
+  if(!show.length)return;
+  if(all&&S.ex>.5&&S.labels|S.ex>.85){ // 爆炸视图:标签在上下两侧分层排列
+    show.forEach(i=>{const p=project(i);i.px=p[0];i.py=p[1]});show.sort((a,b)=>a.px-b.px);
+    const ys=[96,130,H-222,H-256],mn=[300,26,26,26],rows=[[],[],[],[]],cur=mn.slice();
+    show.forEach((i,k)=>{const top=k%2===0,q=project(i,(top?1:-1)*min(i.r*.55,9));i.px=q[0];i.py=q[1];
+      const cost=r=>max(0,cur[r]-(i.px-i.w/2)),[a,b]=top?[1,0]:[3,2],r=cost(a)<=cost(b)?a:b;
+      i.ty=ys[r];i.tx=max(cur[r],i.px-i.w/2);cur[r]=i.tx+i.w+12;rows[r].push(i)});
+    rows.forEach((r,n)=>{let e=right;for(let k=r.length-1;k>=0;k--){r[k].tx=max(mn[n],min(r[k].tx,e-r[k].w));e=r[k].tx-12}});
+    show.forEach(i=>{i.ex2=clamp(i.px,i.tx+6,i.tx+i.w-6);i.ey2=i.ty<H/2?i.ty+26:i.ty});
+  }else if(all){ // 合拢:左右两列
+    const cx=(right+20)/2,L=[],R=[];show.forEach(i=>{const p=project(i);i.px=p[0];i.py=p[1]});show.sort((a,b)=>a.px-b.px).forEach((i,k)=>(k<show.length/2?L:R).push(i));
+    const off=min(H*.52,(right-20)*.38);
+    for(const[c,s]of[[L,-1],[R,1]]){c.sort((a,b)=>a.py-b.py);const top=100,bot=H-225,st=(bot-top)/max(1,c.length-1);c.forEach((i,k)=>{i.ty=top+k*st-13;i.tx=s<0?max(24,cx-off-i.w):min(right-i.w,cx+off);i.ex2=s<0?i.tx+i.w:i.tx;i.ey2=i.ty+13})}
+  }else show.forEach(i=>{const p=project(i);i.px=p[0];i.py=p[1];i.tx=clamp(p[0]+46,10,right-i.w);i.ty=clamp(p[1]-64,70,H-60);i.ex2=clamp(i.px,i.tx,i.tx+i.w);i.ey2=i.ty+26});
+  const k=1-exp(-9*dt);
+  for(const i of show){if(i.lx==null){i.lx=i.tx;i.ly=i.ty}i.lx+=(i.tx-i.lx)*k;i.ly+=(i.ty-i.ly)*k;
+    i.tag.style.transform=`translate(${i.lx.toFixed(1)}px,${i.ly.toFixed(1)}px)`;
+    const s=(n,v)=>i.ln.setAttribute(n,v.toFixed(1));s('x1',i.px);s('y1',i.py);s('x2',i.ex2+i.lx-i.tx);s('y2',i.ey2+i.ly-i.ty);i.ci.setAttribute('cx',i.px.toFixed(1));i.ci.setAttribute('cy',i.py.toFixed(1))}
+}
+
+/* ───────────── 机芯运动学 ───────────── */
+const mesh=(tA,NA,NB,phi)=>phi+PI-PI/NB+(phi-tA)*NA/NB; // 使从动轮齿槽对准主动轮齿
+const ang=(a,b)=>atan2(b[1]-a[1],b[0]-a[0]);
+const fCT=ang(O,T3),fT4=ang(T3,F4),f4E=ang(F4,Es),fCB=ang(O,Bp),fBC=ang(Bp,cwPos),fCM=ang(O,Mw),fM1=ang(Mw,S1),f12=ang(S1,S2);
+const AMP=270*D2R,LIFT=25*D2R,LEV=6*D2R;
+const nowSec=()=>{const d=new Date();return d.getHours()*3600+d.getMinutes()*60+d.getSeconds()+d.getMilliseconds()/1000};
+let tw=nowSec(),bt=tw*5,lastBeat=0;
+function movement(dt){
+  tw+=dt*S.speed;
+  if(S.speed===1){let d=nowSec()-tw;d-=43200*Math.round(d/43200);tw+=abs(d)<.02?d:d*(1-exp(-2.2*dt))}
+  if(S.speed<=1)bt=tw*5;else bt+=dt*5;
+  const n=Math.round(bt),ph=sin(PI*bt),q=clamp(AMP*ph/LIFT,-1,1),th=AMP*ph;
+  const s=((n%2===0?1:-1)*q+1)/2,cnt=n-1+smooth(.18,.92,s);
+  const beats=S.speed<=1?cnt:tw*5,t=beats/5;
+  if(n!==lastBeat){lastBeat=n;if(S.speed<=1)tick(n&1)}
+  balance.spin.rotation.z=th;pallet.spin.rotation.z=eDir-LEV*q;setHair(th);
+  escape.spin.rotation.z=eDir+(-35+12*beats)*D2R;
+  const c=-TAU*t/3600;center.spin.rotation.z=c;
+  const a3=mesh(c,80,10,fCT);third.spin.rotation.z=a3;const a4=mesh(a3,75,10,fT4);fourth.spin.rotation.z=a4;
+  // 中心齿轴带动关系:发条盒
+  barrel.spin.rotation.z=mesh(c,12,84,fCB);
+  secH.spin.rotation.z=-TAU*t/60;minH.spin.rotation.z=c;hourH.spin.rotation.z=c/12;
+  cannon.spin.rotation.z=c;const mw=mesh(c,12,36,fCM);minW.spin.rotation.z=mw;hourW.spin.rotation.z=c/12+.04;
+  const s1=mesh(mw,36,23,fM1);set1.spin.rotation.z=s1;set2.spin.rotation.z=mesh(s1,23,21,f12);
+  // 上链与动力
+  const w=min(S.wind,dt*1.9);S.wind-=w;S.windA+=w;const before=S.power;S.power=clamp(S.power+w*.07-dt*S.speed/172800,.03,1);
+  if(w>0&&floor(S.windA*7.6)!==floor((S.windA-w)*7.6))tick(0,.12,2300);
+  ratchet.spin.rotation.z=S.windA;crownWheel.spin.rotation.z=mesh(S.windA,48,28,fBC);crown.spin.rotation.x=S.windA*3.4;
+  if(!movement.p||abs(movement.p-S.power)>.0004||S.speed>1){movement.p=S.power;setMain(S.power,barrel.spin.rotation.z)}
+  prH.spin.rotation.z=(200-220*S.power-90)*D2R;
+}
+
+/* ───────────── 主循环 ───────────── */
+const look=new THREE.Vector3(),lookT=new THREE.Vector3(),tmpC=new THREE.Color(),hiC=new THREE.Color(0xffb27a),tv=new THREE.Vector3();
+let dist=150,last=performance.now(),time=0,uiT=0,slow=0,frames=0;
+const caseC={p:M.casePolish.color.clone(),b:M.caseBrush.color.clone()};S.metal='rose';
+const hq=/[?&]hq\b/.test(location.search);
+const ease=x=>x<.5?4*x*x*x:1-(-2*x+2)**3/2;
+function frame(now){
+  requestAnimationFrame(frame);
+  const raw=(now-last)/1000;last=now;if(raw>1.5&&document.hidden)return;const dt=min(raw,.12);time+=dt;S.idle+=dt;
+  // 自适应画质
+  if(!hq&&time>4){slow+=raw;if(++frames>=50){const f=slow/frames;slow=frames=0;if(f>.027&&f<.5){if(pr>.8){pr=max(.75,pr*.82);resize()}else if(floorM.visible)floorM.visible=false}}}
+  movement(dt);
+  // 姿态
+  if(!ptr.size){if(S.ty!==null){S.yaw=damp(S.yaw,S.ty,3.4,dt);S.pitch=damp(S.pitch,S.tp,3.4,dt);if(abs(S.yaw-S.ty)+abs(S.pitch-S.tp)<.002)S.ty=null}
+    else{const f=exp(-3.2*dt);S.yaw+=S.vy*dt*60*.9;S.pitch=clamp(S.pitch+S.vp*dt*60*.9,-1.3,1.3);S.vy*=f;S.vp*=f}}
+  S.sway=damp(S.sway,S.auto&&S.idle>2.5&&!S.sel?1:0,1.2,dt);
+  if(S.sway>.001)S.st=(S.st||0)+dt*S.sway;
+  const st=S.st||0,am=lerp(1,.35,S.ex);
+  rig.rotation.set(S.pitch+.06*sin(st*.31)*S.sway*am,S.yaw+.2*sin(st*.27)*S.sway*am,0);
+  // 爆炸:各层错峰展开
+  const rate=dt/2.1;S.ex=S.ex<S.exT?min(S.exT,S.ex+rate):max(S.exT,S.ex-rate);
+  const xr=$('#xr');if(document.activeElement!==xr||S.ex===S.exT)xr.value=Math.round(S.exT*100);
+  for(const p of GROUPS){const d=.35*(1-abs(p.ex)/65),k=ease(clamp(S.ex*1.35-d));p.g.position.z=p.ex*k}
+  const e=ease(S.ex);
+  for(const p of strap){const f=clamp(1-S.ex*3.2);p.g.visible=f>.01;p.g.position.y=p.dir*(1-f)*16;p.g.position.z=0;for(const k in p.mats)p.mats[k].opacity=f}
+  // 夜光
+  S.night=damp(S.night,S.nightT,2.6,dt);const nt=S.night;bg.material.uniforms.n.value=floorM.material.uniforms.n.value=nt;
+  key.intensity=lerp(3.1,.05,nt);rim.intensity=lerp(1.1,.10,nt);fill.intensity=lerp(.35,.0,nt);
+  bloom.strength=lerp(.1,.5,nt);bloom.threshold=lerp(1.6,.55,nt);
+  key.angle=lerp(.33,.66,e);key.shadow.normalBias=lerp(.035,.06,e);
+  caseC.p.lerp(tmpC.setHex(CASE[S.metal].p),1-exp(-5*dt));caseC.b.lerp(tmpC.setHex(CASE[S.metal].b),1-exp(-5*dt));
+  // 高亮:选中零件提亮，其余压暗
+  const hot=S.lh||S.hov;
+  for(const id of IDS){const i=INFO[id];i.hot=damp(i.hot,id===hot?1:id===S.sel?.75:0,9,dt);i.dim=damp(i.dim??1,S.sel&&id!==S.sel&&id!==hot?.42:1,6,dt);
+    for(const p of i.parts)for(const n in p.mats){const m=p.mats[n],u=m.userData;m.envMapIntensity=u.env*i.dim*lerp(1,n==='glass'?.25:.085,nt)*(1+.35*i.hot);
+      m.envMapRotation.y=.22*sin(time*.17);
+      if(n==='lume'){m.emissive.copy(u.em);m.emissiveIntensity=lerp(.12,4.2,nt)+i.hot*.5}
+      else if(n==='ruby'){m.emissive.copy(u.em);m.emissiveIntensity=lerp(1,.06,nt)*i.dim+i.hot*1.5}
+      else{m.emissive.copy(hiC);m.emissiveIntensity=i.hot*(n==='glass'?.12:.42)}
+      if(n==='casePolish')m.color.copy(caseC.p);if(n==='caseBrush')m.color.copy(caseC.b);if(n==='glass')m.specularIntensity=lerp(.36,1,e)}}
+  // 相机
+  if(S.intro<1)S.intro=min(1,S.intro+dt/3.6);const it=1-(1-S.intro)**4;
+  const asp=W/H,mob=W<=860,free=mob?asp:asp*(S.panel?(W-350)/W:1);
+  let baseD=lerp(146,212,e)*max(1,lerp(.92,1.5,e)/free);if(mob)baseD*=S.panel?1.5:1.12;
+  rig.updateMatrixWorld(true);
+  if(S.sel){const i=INFO[S.sel];lookT.set(...i.a);i.lead.g.localToWorld(lookT);const w=S.ex>.4?.8:.72;lookT.multiplyScalar(w);baseD=min(baseD,clamp(i.r*10.5,48,150)*(S.ex>.4?1.25:1)*max(1,.95/free))}
+  else{lookT.set(0,mob?0:-1.2,0).applyAxisAngle(tv.set(0,1,0),0);if(S.ex>.3)lookT.add(tv.set(0,0,8.5*e).applyEuler(rig.rotation))}
+  S.zoom=damp(S.zoom,S.zoomT,7,dt);const k=1-exp(-3.2*dt);look.lerp(lookT,k);dist=lerp(dist,baseD,k);
+  const D=dist*S.zoom*lerp(.36,1,it),el=lerp(.02,.1,it);
+  camera.position.set(look.x*.9+lerp(26,0,it),look.y+D*sin(el),look.z+D*cos(el));camera.lookAt(look.x,look.y+lerp(-6,0,it),look.z);
+  S.off=damp(S.off,!mob&&S.panel?175:0,5,dt);S.offY=damp(S.offY,mob?(S.panel?H*.25:H*.06):H*.012,5,dt);
+  camera.setViewOffset(W,H,S.off,S.offY,W,H);camera.updateMatrixWorld();
+  bg.material.uniforms.c.value.set(.5-S.off/W,.54+S.offY/H);
+  // 地面跟随最低点
+  let lo=-26;for(const a of[[13,24.7,-4.7],[13,-24.7,-4.7],[9,37,-40],[9,-37,-40],[9,33,-62],[9,-33,-62]]){if(a[2]<-9&&S.ex>.3)continue;tv.set(...a).applyEuler(rig.rotation);lo=min(lo,tv.y)}
+  if(S.ex>.3)for(const z of[-52,68]){lo=min(lo,tv.set(0,0,z).applyEuler(rig.rotation).y-20)}
+  floorM.position.y=damp(floorM.position.y,lo-3,4,dt);
+  dust.rotation.y=time*.012;dust.material.opacity=.22*(1-nt);film.uniforms.t.value=time%10;
+  // 拾取
+  pickT+=dt;if(!ptr.size&&pickT>.07&&mx>=0){pickT=0;S.hov=pick();canvas.classList.toggle('hit',!!S.hov)}else if(mx<0||(ptr.size&&moved>5))S.hov=null;
+  composer.render(dt);labels(dt);
+  uiT+=dt;if(uiT>.2){uiT=0;const t=((floor(tw)%86400)+86400)%86400,z=v=>String(v).padStart(2,'0');$('#clock').textContent=`${z(t/3600|0)}:${z((t/60|0)%60)}:${z(t%60)}`;$('#prv').textContent=`${Math.round(S.power*48)} 小时`;$('#prb').style.width=S.power*100+'%'}
+}
+resize();movement(0);setMain(S.power,barrel.spin.rotation.z);
+try{await renderer.compileAsync(scene,camera)}catch(e){}
+last=performance.now();requestAnimationFrame(t=>{last=t;frame(t);$('#load').classList.add('off')});
+})().catch(e=>{console.error(e);document.querySelector('#lmsg').textContent='初始化时出错:'+e.message});
+</script>
+</body>
+</html>
