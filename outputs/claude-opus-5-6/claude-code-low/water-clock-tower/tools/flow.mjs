@@ -1,0 +1,24 @@
+// 交互流程：无手势时出现“有声播放”提示 → 点击后声音启动并从头播放；加速验证结尾重播按钮
+import { chromium } from 'playwright-core';
+import { resolve } from 'node:path';
+const b = await chromium.launch({ executablePath: '/opt/agentbench/browser/chromium_headless_shell-1228/chrome-linux/headless_shell', chromiumSandbox: false, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+const p = await b.newPage({ viewport: { width: 320, height: 180 } });
+let errs = 0;
+p.on('pageerror', (e) => { errs++; console.log('[pageerror]', e.stack || e.message); });
+p.on('console', (m) => { if (m.type() === 'error') { errs++; console.log('[error]', m.text()); } });
+await p.goto('file://' + resolve('dist/index.html'));
+await p.waitForSelector('#sound.show', { timeout: 60000 });
+console.log('提示出现');
+const T = () => p.evaluate(() => window.__film());
+await p.waitForFunction(() => window.__film() > 3, null, { timeout: 60000 });
+console.log('点击前影片时刻', (await T()).toFixed(1));
+await p.mouse.click(100, 100);
+await p.waitForFunction(() => !document.getElementById('sound').classList.contains('show'), null, { timeout: 20000 });
+await p.waitForTimeout(1500);
+console.log('点击后影片时刻', (await T()).toFixed(1));
+await p.evaluate(() => window.__film(31.8));
+await p.waitForSelector('#recap.live', { timeout: 40000 });
+await p.click('#replay');
+await p.waitForTimeout(1500);
+console.log('重播后影片时刻', (await T()).toFixed(1), '错误数', errs);
+await b.close();
